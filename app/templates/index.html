@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – Bills Tracker{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-slate-800">Dashboard</h1>
+  <p class="text-sm text-slate-500 mt-1">Overview of your bills and payments</p>
+</div>
+
+<!-- Stats cards -->
+<div class="grid grid-cols-2 xl:grid-cols-4 gap-5 mb-8">
+  <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+    <p class="text-xs font-medium text-slate-500 uppercase tracking-wide">Total Bills</p>
+    <p class="text-3xl font-bold text-slate-800 mt-1">{{ total }}</p>
+  </div>
+  <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+    <p class="text-xs font-medium text-green-600 uppercase tracking-wide">Paid</p>
+    <p class="text-3xl font-bold text-green-600 mt-1">{{ paid }}</p>
+  </div>
+  <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+    <p class="text-xs font-medium text-blue-600 uppercase tracking-wide">Upcoming</p>
+    <p class="text-3xl font-bold text-blue-600 mt-1">{{ upcoming }}</p>
+  </div>
+  <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+    <p class="text-xs font-medium text-red-600 uppercase tracking-wide">Overdue</p>
+    <p class="text-3xl font-bold text-red-600 mt-1">{{ overdue }}</p>
+  </div>
+</div>
+
+<!-- Bills due soon -->
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 mb-8">
+  <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+    <h2 class="font-semibold text-slate-700">Due in the Next 7 Days</h2>
+    <a href="/bills/new"
+       class="text-sm bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 transition">
+      + Add Bill
+    </a>
+  </div>
+  {% if due_soon %}
+  <table class="w-full text-sm">
+    <thead class="bg-slate-50 text-slate-500 text-xs uppercase">
+      <tr>
+        <th class="px-6 py-3 text-left">Name</th>
+        <th class="px-6 py-3 text-left">Category</th>
+        <th class="px-6 py-3 text-left">Due Date</th>
+        <th class="px-6 py-3 text-right">Amount</th>
+        <th class="px-6 py-3 text-center">Action</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for bill in due_soon %}
+      <tr class="hover:bg-slate-50 transition">
+        <td class="px-6 py-3 font-medium text-slate-800">
+          <a href="/bills/{{ bill.id }}" class="hover:text-blue-600 transition">{{ bill.name }}</a>
+        </td>
+        <td class="px-6 py-3 text-slate-500 capitalize">{{ bill.category }}</td>
+        <td class="px-6 py-3 text-slate-600">{{ bill.due_date | date_fmt }}</td>
+        <td class="px-6 py-3 text-right font-semibold text-slate-800">{{ bill.amount | currency }}</td>
+        <td class="px-6 py-3 text-center">
+          <a href="/payments/new?bill_id={{ bill.id }}"
+             class="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-md hover:bg-green-200 transition">
+            Pay
+          </a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="px-6 py-8 text-center text-slate-400 text-sm">No bills due in the next 7 days.</p>
+  {% endif %}
+</div>
+{% endblock %}

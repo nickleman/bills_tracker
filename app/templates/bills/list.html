@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Bills – Bills Tracker{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-800">Bills</h1>
+    <p class="text-sm text-slate-500 mt-1">Manage all your bills</p>
+  </div>
+  <a href="/bills/new"
+     class="bg-blue-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700 transition">
+    + Add Bill
+  </a>
+</div>
+
+<!-- Status filter pills -->
+<div class="flex gap-2 mb-5">
+  <a href="/bills"
+     class="text-xs px-3 py-1.5 rounded-full font-medium transition
+            {% if not active_status %}bg-slate-800 text-white{% else %}bg-white border border-slate-200 text-slate-600 hover:bg-slate-50{% endif %}">
+    All
+  </a>
+  {% for s in statuses %}
+  <a href="/bills?status={{ s.value }}"
+     class="text-xs px-3 py-1.5 rounded-full font-medium transition
+            {% if active_status == s.value %}
+              {% if s.value == 'paid' %}bg-green-600 text-white
+              {% elif s.value == 'overdue' %}bg-red-600 text-white
+              {% else %}bg-blue-600 text-white{% endif %}
+            {% else %}bg-white border border-slate-200 text-slate-600 hover:bg-slate-50{% endif %}">
+    {{ s.value | capitalize }}
+  </a>
+  {% endfor %}
+</div>
+
+<div class="bg-white rounded-xl shadow-sm border border-slate-200">
+  {% if bills %}
+  <table class="w-full text-sm">
+    <thead class="bg-slate-50 text-slate-500 text-xs uppercase">
+      <tr>
+        <th class="px-6 py-3 text-left">Name</th>
+        <th class="px-6 py-3 text-left">Category</th>
+        <th class="px-6 py-3 text-left">Due Date</th>
+        <th class="px-6 py-3 text-right">Amount</th>
+        <th class="px-6 py-3 text-center">Status</th>
+        <th class="px-6 py-3 text-center">Recurring</th>
+        <th class="px-6 py-3 text-center">Actions</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for bill in bills %}
+      <tr class="hover:bg-slate-50 transition">
+        <td class="px-6 py-3 font-medium text-slate-800">
+          <a href="/bills/{{ bill.id }}" class="hover:text-blue-600 transition">{{ bill.name }}</a>
+        </td>
+        <td class="px-6 py-3 text-slate-500 capitalize">{{ bill.category }}</td>
+        <td class="px-6 py-3 text-slate-600">{{ bill.due_date | date_fmt }}</td>
+        <td class="px-6 py-3 text-right font-semibold">{{ bill.amount | currency }}</td>
+        <td class="px-6 py-3 text-center">
+          {% if bill.status.value == 'paid' %}
+            <span class="inline-block bg-green-100 text-green-700 text-xs px-2 py-0.5 rounded-full font-medium">Paid</span>
+          {% elif bill.status.value == 'overdue' %}
+            <span class="inline-block bg-red-100 text-red-700 text-xs px-2 py-0.5 rounded-full font-medium">Overdue</span>
+          {% else %}
+            <span class="inline-block bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full font-medium">Upcoming</span>
+          {% endif %}
+        </td>
+        <td class="px-6 py-3 text-center text-slate-500">
+          {% if bill.recurring %}
+            <span class="text-xs text-slate-600">✓ {{ bill.frequency }}</span>
+          {% else %}—{% endif %}
+        </td>
+        <td class="px-6 py-3 text-center">
+          <div class="flex items-center justify-center gap-2">
+            <a href="/bills/{{ bill.id }}/edit"
+               class="text-xs text-blue-600 hover:text-blue-800 transition">Edit</a>
+            <form method="post" action="/bills/{{ bill.id }}/delete"
+                  onsubmit="return confirm('Delete {{ bill.name }}?')">
+              <button type="submit"
+                      class="text-xs text-red-500 hover:text-red-700 transition">Delete</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="px-6 py-12 text-center text-slate-400 text-sm">
+    No bills found.
+    <a href="/bills/new" class="text-blue-600 hover:underline ml-1">Add your first bill</a>
+  </p>
+  {% endif %}
+</div>
+{% endblock %}

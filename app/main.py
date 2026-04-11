@@ -1,0 +1,35 @@
+from contextlib import asynccontextmanager
+from pathlib import Path
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+
+from app.config import settings
+from app.database import connect_db, close_db
+from app.routes import dashboard, bills, payments
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await connect_db()
+    yield
+    await close_db()
+
+
+app = FastAPI(
+    title=settings.app_name,
+    description="Track and manage recurring bills and payments.",
+    version="0.1.0",
+    lifespan=lifespan,
+)
+
+app.mount(
+    "/static",
+    StaticFiles(directory=Path(__file__).parent / "static"),
+    name="static",
+)
+
+app.include_router(dashboard.router)
+app.include_router(bills.web_router)
+app.include_router(payments.web_router)
+app.include_router(bills.api_router, prefix="/api/v1")
+app.include_router(payments.api_router, prefix="/api/v1")
