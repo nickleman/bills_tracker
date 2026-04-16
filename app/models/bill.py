@@ -1,7 +1,9 @@
 from datetime import datetime
 from enum import Enum
 from pydantic import BaseModel, Field, field_validator
+from dateutil.relativedelta import relativedelta
 from app.models.base import PyObjectId
+from app.models.payment import PaymentMethod
 
 
 class BillCategory(str, Enum):
@@ -23,7 +25,18 @@ class BillFrequency(str, Enum):
     weekly = "weekly"
     monthly = "monthly"
     quarterly = "quarterly"
+    biannual = "biannual"
     yearly = "yearly"
+    biennial = "biennial"
+
+    def as_delta(self) -> relativedelta:
+        match self:
+            case BillFrequency.weekly:    return relativedelta(weeks=1)
+            case BillFrequency.monthly:   return relativedelta(months=1)
+            case BillFrequency.quarterly: return relativedelta(months=3)
+            case BillFrequency.biannual:  return relativedelta(months=6)
+            case BillFrequency.yearly:    return relativedelta(years=1)
+            case BillFrequency.biennial:  return relativedelta(years=2)
 
 
 class BillBase(BaseModel):
@@ -34,6 +47,8 @@ class BillBase(BaseModel):
     status: BillStatus = Field(BillStatus.upcoming, description="Current bill status")
     recurring: bool = Field(False, description="Whether the bill repeats")
     frequency: BillFrequency | None = Field(None, description="Recurrence frequency")
+    autopay: bool = Field(False, description="Whether this bill is paid automatically")
+    autopay_method: PaymentMethod | None = Field(None, description="Payment method used for autopay")
     notes: str | None = Field(None, max_length=500, description="Optional notes")
 
     @field_validator("frequency")
@@ -56,6 +71,8 @@ class BillUpdate(BaseModel):
     status: BillStatus | None = None
     recurring: bool | None = None
     frequency: BillFrequency | None = None
+    autopay: bool | None = None
+    autopay_method: PaymentMethod | None = None
     notes: str | None = Field(None, max_length=500)
 
 

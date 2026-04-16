@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
+from app.models.bill import BillFrequency
 from app.models.payment import Payment, PaymentCreate
 
 
@@ -32,10 +33,21 @@ async def create_payment(db: AsyncDatabase, data: PaymentCreate) -> Payment:
     doc = data.model_dump()
     doc["created_at"] = now
     result = await db.payments.insert_one(doc)
-    await db.bills.update_one(
-        {"_id": ObjectId(data.bill_id)},
-        {"$set": {"status": "paid", "updated_at": now}},
-    )
+
+    bill_doc = await db.bills.find_one({"_id": ObjectId(data.bill_id)})
+    if bill_doc and bill_doc.get("recurring") and bill_doc.get("frequency"):
+        delta = BillFrequency(bill_doc["frequency"]).as_delta()
+        next_due = bill_doc["due_date"] + delta
+        await db.bills.update_one(
+            {"_id": ObjectId(data.bill_id)},
+            {"$set": {"status": "upcoming", "due_date": next_due, "updated_at": now}},
+        )
+    else:
+        await db.bills.update_one(
+            {"_id": ObjectId(data.bill_id)},
+            {"$set": {"status": "paid", "updated_at": now}},
+        )
+
     return await get_payment(db, str(result.inserted_id))
 
 

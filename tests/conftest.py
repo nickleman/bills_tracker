@@ -1,8 +1,20 @@
 import os
+from urllib.parse import urlparse, urlencode, parse_qs, urlunparse
+from dotenv import dotenv_values
 
-# Override the database name before any app modules are imported so pydantic-settings
-# picks up the env var at Settings instantiation time.
-os.environ.setdefault("MONGO_DB", "bills_tracker_test")
+# Resolve MONGO_URI from env or .env file, then rewrite authSource and DB to
+# point at the test database — must happen before any app modules are imported
+# so pydantic-settings picks up the values at Settings instantiation time.
+_env = dotenv_values()
+_uri = os.environ.get("MONGO_URI") or _env.get("MONGO_URI", "")
+if _uri:
+    _parsed = urlparse(_uri)
+    _params = parse_qs(_parsed.query, keep_blank_values=True)
+    _params["authSource"] = ["bills_tracker_test"]
+    _new_query = urlencode({k: v[0] for k, v in _params.items()})
+    os.environ["MONGO_URI"] = urlunparse(_parsed._replace(query=_new_query))
+
+os.environ["MONGO_DB"] = "bills_tracker_test"
 
 import pytest
 import pytest_asyncio

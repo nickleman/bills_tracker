@@ -5,6 +5,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.database import get_database
 from app.models.bill import BillCategory, BillCreate, BillFrequency, BillStatus, BillUpdate
+from app.models.payment import PaymentMethod
 from app.services import bill_service
 from app.views import templates
 
@@ -22,6 +23,11 @@ async def bills_list(
     db: AsyncDatabase = Depends(get_database),
 ):
     bills = await bill_service.get_all_bills(db, status=status)
+    any_exist = (
+        await bill_service.any_bills_exist(db)
+        if status == "overdue" and not bills
+        else None
+    )
     return templates.TemplateResponse(
         request,
         "bills/list.html",
@@ -29,6 +35,7 @@ async def bills_list(
             "bills": bills,
             "active_status": status,
             "statuses": BillStatus,
+            "any_bills_exist": any_exist,
         },
     )
 
@@ -43,6 +50,7 @@ async def bills_new(request: Request):
             "categories": BillCategory,
             "statuses": BillStatus,
             "frequencies": BillFrequency,
+            "methods": PaymentMethod,
             "action": "/bills",
             "title": "Add Bill",
         },
@@ -58,6 +66,8 @@ async def bills_create(
     status: BillStatus = Form(BillStatus.upcoming),
     recurring: str = Form("off"),
     frequency: str | None = Form(None),
+    autopay: str = Form("off"),
+    autopay_method: str | None = Form(None),
     notes: str | None = Form(None),
     db: AsyncDatabase = Depends(get_database),
 ):
@@ -66,8 +76,10 @@ async def bills_create(
     except ValueError:
         raise HTTPException(status_code=422, detail="Invalid date format")
 
-    freq = BillFrequency(frequency) if frequency in [f.value for f in BillFrequency] else None
     is_recurring = recurring == "on"
+    is_autopay = autopay == "on"
+    freq = BillFrequency(frequency) if frequency in [f.value for f in BillFrequency] else None
+    ap_method = PaymentMethod(autopay_method) if is_autopay and autopay_method in [m.value for m in PaymentMethod] else None
 
     bill_data = BillCreate(
         name=name,
@@ -77,6 +89,8 @@ async def bills_create(
         status=status,
         recurring=is_recurring,
         frequency=freq,
+        autopay=is_autopay,
+        autopay_method=ap_method,
         notes=notes or None,
     )
     await bill_service.create_bill(db, bill_data)
@@ -114,6 +128,7 @@ async def bills_edit_form(
             "categories": BillCategory,
             "statuses": BillStatus,
             "frequencies": BillFrequency,
+            "methods": PaymentMethod,
             "action": f"/bills/{bill_id}/edit",
             "title": "Edit Bill",
         },
@@ -130,6 +145,8 @@ async def bills_update(
     status: BillStatus = Form(BillStatus.upcoming),
     recurring: str = Form("off"),
     frequency: str | None = Form(None),
+    autopay: str = Form("off"),
+    autopay_method: str | None = Form(None),
     notes: str | None = Form(None),
     db: AsyncDatabase = Depends(get_database),
 ):
@@ -138,7 +155,9 @@ async def bills_update(
     except ValueError:
         raise HTTPException(status_code=422, detail="Invalid date format")
 
+    is_autopay = autopay == "on"
     freq = BillFrequency(frequency) if frequency in [f.value for f in BillFrequency] else None
+    ap_method = PaymentMethod(autopay_method) if is_autopay and autopay_method in [m.value for m in PaymentMethod] else None
 
     update_data = BillUpdate(
         name=name,
@@ -148,6 +167,8 @@ async def bills_update(
         status=status,
         recurring=recurring == "on",
         frequency=freq,
+        autopay=is_autopay,
+        autopay_method=ap_method,
         notes=notes or None,
     )
     updated = await bill_service.update_bill(db, bill_id, update_data)

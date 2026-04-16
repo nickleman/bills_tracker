@@ -6,12 +6,13 @@
   <title>{% block title %}Bills Tracker{% endblock %}</title>
   <link rel="icon" type="image/x-icon" href="{{ url_for('static', path='/favicon.ico') }}" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"></script>
   <script>
     tailwind.config = {
       theme: {
         extend: {
           colors: {
-            primary: { DEFAULT: '#2563eb', dark: '#1d4ed8' }
+            primary: { DEFAULT: '#15803d', dark: '#166534' }
           }
         }
       }
@@ -65,5 +66,6 @@
   </main>
 
   <script src="/static/js/main.js"></script>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

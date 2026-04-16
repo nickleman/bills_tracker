@@ -10,17 +10,25 @@
   <div class="flex items-start justify-between mb-4">
     <div>
       <h1 class="text-2xl font-bold text-slate-800">{{ bill.name }}</h1>
-      <p class="text-sm text-slate-500 capitalize mt-0.5">{{ bill.category }}</p>
+      <p class="text-sm text-slate-500 mt-0.5">{{ bill.category.value | capitalize }}</p>
     </div>
     <div class="flex items-center gap-2">
       <a href="/bills/{{ bill.id }}/edit"
-         class="text-sm bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200 transition">
+         class="flex items-center gap-1.5 text-sm bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+        </svg>
         Edit
       </a>
       <form method="post" action="/bills/{{ bill.id }}/delete"
             onsubmit="return confirm('Delete this bill?')">
         <button type="submit"
-                class="text-sm bg-red-50 text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-100 transition">
+                class="flex items-center gap-1.5 text-sm bg-red-50 text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-100 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+          </svg>
           Delete
         </button>
       </form>
@@ -51,7 +59,15 @@
     <div>
       <p class="text-xs text-slate-500 uppercase tracking-wide">Recurring</p>
       <p class="text-sm font-medium text-slate-700 mt-1">
-        {% if bill.recurring %}Yes – {{ bill.frequency }}{% else %}No{% endif %}
+        {% if bill.recurring %}Yes – {{ bill.frequency.value | capitalize }}{% else %}No{% endif %}
+      </p>
+    </div>
+    <div>
+      <p class="text-xs text-slate-500 uppercase tracking-wide">Autopay</p>
+      <p class="text-sm font-medium text-slate-700 mt-1">
+        {% if bill.autopay %}
+          Yes – {{ bill.autopay_method.label if bill.autopay_method else "method not set" }}
+        {% else %}No{% endif %}
       </p>
     </div>
   </div>

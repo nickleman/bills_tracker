@@ -7,13 +7,26 @@ from app.models.base import PyObjectId
 class PaymentMethod(str, Enum):
     cash = "cash"
     card = "card"
+    check = "check"
     bank_transfer = "bank_transfer"
+    paypal_venmo = "paypal_venmo"
     other = "other"
+
+    @property
+    def label(self) -> str:
+        return {
+            "cash": "Cash",
+            "card": "Card",
+            "check": "Check",
+            "bank_transfer": "Bank Transfer",
+            "paypal_venmo": "PayPal/Venmo",
+            "other": "Other",
+        }[self.value]
 
 
 class PaymentBase(BaseModel):
     bill_id: PyObjectId = Field(..., description="ID of the bill being paid")
-    amount_paid: float = Field(..., gt=0, description="Amount paid in USD")
+    amount_paid: float = Field(..., ge=0, description="Amount paid in USD")
     paid_date: datetime = Field(..., description="Date payment was made")
     payment_method: PaymentMethod = Field(PaymentMethod.other, description="Payment method used")
     notes: str | None = Field(None, max_length=500, description="Optional notes")

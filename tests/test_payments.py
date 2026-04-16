@@ -33,7 +33,7 @@ async def create_payment(client: AsyncClient, bill_id: str, overrides: dict = {}
 
 
 class TestCreatePayment:
-    async def test_creates_payment_and_marks_bill_paid(self, client: AsyncClient, bill_id: str):
+    async def test_creates_payment_and_advances_recurring_bill(self, client: AsyncClient, bill_id: str):
         resp = await client.post(
             "/api/v1/payments",
             json={**PAYMENT_PAYLOAD, "bill_id": bill_id},
@@ -43,8 +43,18 @@ class TestCreatePayment:
         assert data["amount_paid"] == 80.00
         assert data["bill_id"] == bill_id
 
-        bill_resp = await client.get(f"/api/v1/bills/{bill_id}")
-        assert bill_resp.json()["status"] == "paid"
+        bill = (await client.get(f"/api/v1/bills/{bill_id}")).json()
+        assert bill["status"] == "upcoming"
+        # due_date advances by one month: 2025-02-20 → 2025-03-20
+        assert bill["due_date"].startswith("2025-03-20")
+
+    async def test_creates_payment_and_marks_non_recurring_bill_paid(self, client: AsyncClient):
+        bill_id = (await client.post("/api/v1/bills", json={
+            **BILL_PAYLOAD, "recurring": False, "frequency": None,
+        })).json()["id"]
+        await client.post("/api/v1/payments", json={**PAYMENT_PAYLOAD, "bill_id": bill_id})
+        bill = (await client.get(f"/api/v1/bills/{bill_id}")).json()
+        assert bill["status"] == "paid"
 
     async def test_rejects_missing_bill_id(self, client: AsyncClient):
         resp = await client.post("/api/v1/payments", json=PAYMENT_PAYLOAD)
