@@ -41,7 +41,7 @@
     </h2>
     <div class="flex items-center gap-3">
       <select name="days"
-              hx-get="/" hx-trigger="change" hx-target="main" hx-select="main" hx-push-url="true"
+              hx-get="/" hx-trigger="change" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="true"
               class="text-sm border border-slate-200 rounded-lg px-2 py-1.5 text-slate-600 bg-white focus:outline-none focus:ring-2 focus:ring-green-600 cursor-pointer">
         <option value="7"  {% if days == 7  %}selected{% endif %}>7 days</option>
         <option value="14" {% if days == 14 %}selected{% endif %}>2 weeks</option>
