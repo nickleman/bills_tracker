@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+@source "../../app/templates/**/*.html";
+@source "../../app/static/js/**/*.js";
+
+@theme {
+  --color-primary: #15803d;
+  --color-primary-dark: #166534;
+}
