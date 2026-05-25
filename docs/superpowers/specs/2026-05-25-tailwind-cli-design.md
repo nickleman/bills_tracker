@@ -92,7 +92,7 @@ All scripts are POSIX `sh`, made executable, and live in `scripts/`.
 - Pin the version at the top of the script as a shell variable (e.g. `TAILWIND_VERSION=v4.0.0`).
 - Download `tailwindcss-linux-x64` from `https://github.com/tailwindlabs/tailwindcss/releases/download/${TAILWIND_VERSION}/tailwindcss-linux-x64`.
 - `chmod +x` the result.
-- Idempotent: if `bin/tailwindcss` already exists and reports the pinned version when run with `--help`, do nothing.
+- Idempotent: if `bin/tailwindcss` already exists, exit early without re-downloading. To upgrade, the user deletes `bin/tailwindcss` (or bumps `TAILWIND_VERSION` and deletes the file) and re-runs the script.
 
 **`scripts/build-css.sh`** — one-shot minified production build:
 
