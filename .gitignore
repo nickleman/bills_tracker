@@ -2,6 +2,7 @@
 logs
 .env.dev
 tailwindcss/node_modules/
+bin/tailwindcss
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
