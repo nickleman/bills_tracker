@@ -5,7 +5,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.database import connect_db, close_db
-from app.routes import dashboard, bills, payments
+from app.routes import dashboard, bills, payments, reports
 
 
 @asynccontextmanager
@@ -33,3 +33,4 @@ app.include_router(bills.web_router)
 app.include_router(payments.web_router)
 app.include_router(bills.api_router, prefix="/api/v1")
 app.include_router(payments.api_router, prefix="/api/v1")
+app.include_router(reports.api_router, prefix="/api/v1")

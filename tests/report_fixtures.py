@@ -1,8 +1,10 @@
 """Direct-insert helpers for report tests (bypass the API so due dates don't advance)."""
 
-from datetime import datetime
+from collections.abc import Iterator
+from datetime import date, datetime
 from typing import Any
 
+import pytest
 from pymongo.asynchronous.database import AsyncDatabase
 
 NOW = datetime(2026, 12, 1)
@@ -94,3 +96,15 @@ async def seed_bills(db: AsyncDatabase) -> dict[str, str]:
     )
     await make_payment(db, gym, datetime(2026, 12, 2), 200)
     return {"Electric": electric, "Netflix": netflix, "Zoo Insurance": zoo, "Old Gym": gym}
+
+
+@pytest.fixture
+def fixed_today() -> Iterator[date]:
+    """Pin the reports `get_today` dependency to Friday 2026-12-04."""
+    from app.main import app
+    from app.routes.reports import get_today
+
+    today = date(2026, 12, 4)
+    app.dependency_overrides[get_today] = lambda: today
+    yield today
+    app.dependency_overrides.pop(get_today, None)
