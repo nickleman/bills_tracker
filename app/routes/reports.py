@@ -1,5 +1,5 @@
 from datetime import date
-from typing import get_args
+from typing import cast, get_args
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
@@ -44,7 +44,7 @@ async def page_range(
     if range is not None:
         return range
     if reports_range in _RANGE_KEYS:
-        return reports_range  # ty: ignore[invalid-return-type]
+        return cast(RangeKey, reports_range)
     return "12m"
 
 

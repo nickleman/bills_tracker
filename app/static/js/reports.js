@@ -49,27 +49,56 @@ window.reportCharts = window.reportCharts || {};
     };
   }
 
+  // Chart.js bars ignore borderDash, so datasets flagged `dashedOutline: true`
+  // get a dashed rectangle stroked around each non-empty bar. Pass in `plugins`.
+  var dashedOutlinePlugin = {
+    id: "dashedOutline",
+    afterDatasetsDraw: function (chart) {
+      var ctx = chart.ctx;
+      chart.data.datasets.forEach(function (ds, i) {
+        if (!ds.dashedOutline || !chart.isDatasetVisible(i)) return;
+        chart.getDatasetMeta(i).data.forEach(function (bar) {
+          var p = bar.getProps(["x", "y", "base", "width"], true);
+          var h = p.base - p.y;
+          if (Math.abs(h) < 1) return;
+          ctx.save();
+          ctx.setLineDash([4, 3]);
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = PAID;
+          ctx.strokeRect(p.x - p.width / 2, p.y, p.width, h);
+          ctx.restore();
+        });
+      });
+    },
+  };
+
   var builders = {
     "monthly-total": function (data) {
       var months = data.months;
+      var top = { topLeft: 4, topRight: 4, bottomLeft: 0, bottomRight: 0 };
+      var flat = { topLeft: 0, topRight: 0, bottomLeft: 0, bottomRight: 0 };
       var cfg = {
         type: "bar",
         data: {
           labels: months.map(function (m) { return m.label; }),
           datasets: [
             { label: "Paid", data: months.map(function (m) { return m.paid; }),
-              backgroundColor: PAID, borderColor: "#fff", borderWidth: 2, borderRadius: 4, borderSkipped: false },
+              backgroundColor: PAID, borderColor: "#fff", borderWidth: 2, borderSkipped: false,
+              // Only the topmost non-zero segment gets rounded corners.
+              borderRadius: function (c) { return months[c.dataIndex].projected > 0 ? flat : top; } },
             { label: "Projected", data: months.map(function (m) { return m.projected; }),
-              backgroundColor: PROJECTED, borderColor: PAID, borderWidth: 1.5, borderDash: [4, 3],
-              borderRadius: 4, borderSkipped: false },
+              backgroundColor: PROJECTED, borderWidth: 0, borderRadius: top, borderSkipped: false,
+              dashedOutline: true },
           ],
         },
         options: baseOptions(false, dollars),
+        plugins: [dashedOutlinePlugin],
       };
       cfg.options.scales.x.stacked = true;
       cfg.options.scales.y.stacked = true;
+      cfg.options.plugins.tooltip.filter = function (item) { return item.parsed.y !== 0; };
       cfg.options.plugins.tooltip.callbacks.label = function (c) {
-        return c.parsed.y ? " " + c.dataset.label + ": " + money(c.parsed.y) : "";
+        return " " + c.dataset.label + ": " + money(c.parsed.y);
       };
       return cfg;
     },

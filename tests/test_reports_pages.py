@@ -72,3 +72,9 @@ async def test_canvases_accessible(client, fixed_today):  # noqa: F811
     assert len(canvases) == 4
     for c in canvases:
         assert 'role="img"' in c and "aria-label=" in c
+
+
+async def test_tab_links_carry_range(client, fixed_today):  # noqa: F811
+    r = await client.get("/reports?range=6m")
+    assert 'href="/reports/monthly?range=6m"' in r.text
+    assert 'href="/reports/bills?range=6m"' in r.text
