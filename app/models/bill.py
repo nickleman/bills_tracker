@@ -80,5 +80,6 @@ class Bill(BillBase):
     id: PyObjectId = Field(alias="_id")
     created_at: datetime
     updated_at: datetime
+    archived_at: datetime | None = None
 
     model_config = {"populate_by_name": True}

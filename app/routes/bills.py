@@ -181,8 +181,8 @@ async def bills_update(
 
 @web_router.post("/bills/{bill_id}/delete")
 async def bills_delete(bill_id: str, db: AsyncDatabase = Depends(get_database)):
-    deleted = await bill_service.delete_bill(db, bill_id)
-    if not deleted:
+    result = await bill_service.delete_bill(db, bill_id)
+    if result != bill_service.DeleteResult.deleted:
         raise HTTPException(status_code=404, detail="Bill not found")
     return RedirectResponse(url="/bills", status_code=303)
 
@@ -231,5 +231,5 @@ async def api_update_bill(
 
 @api_router.delete("/{bill_id}", status_code=204)
 async def api_delete_bill(bill_id: str, db: AsyncDatabase = Depends(get_database)):
-    if not await bill_service.delete_bill(db, bill_id):
+    if await bill_service.delete_bill(db, bill_id) != bill_service.DeleteResult.deleted:
         raise HTTPException(status_code=404, detail="Bill not found")

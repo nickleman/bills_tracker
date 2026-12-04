@@ -1,0 +1,175 @@
+from datetime import UTC, datetime, timedelta
+
+from bson import ObjectId
+from httpx import AsyncClient
+
+from app.database import get_database
+from app.services import bill_service
+from app.services.bill_service import DeleteResult
+
+BILL_PAYLOAD = {
+    "name": "Electric Bill",
+    "amount": 150.00,
+    "due_date": "2025-02-15T00:00:00",
+    "category": "utilities",
+    "status": "upcoming",
+    "recurring": True,
+    "frequency": "monthly",
+}
+
+
+async def create_bill(client: AsyncClient, overrides: dict | None = None) -> dict:
+    payload = {**BILL_PAYLOAD, **(overrides or {})}
+    resp = await client.post("/api/v1/bills", json=payload)
+    assert resp.status_code == 201
+    return resp.json()
+
+
+async def pay_bill(client: AsyncClient, bill_id: str, paid_date: datetime) -> None:
+    resp = await client.post("/api/v1/payments", json={
+        "bill_id": bill_id,
+        "amount_paid": 150.00,
+        "paid_date": paid_date.isoformat(),
+        "payment_method": "bank_transfer",
+    })
+    assert resp.status_code == 201
+
+
+def soon(days: int = 3) -> datetime:
+    return (datetime.now(UTC) + timedelta(days=days)).replace(microsecond=0)
+
+
+async def test_archive_sets_archived_at_and_preserves_status_and_due_date(client: AsyncClient):
+    db = get_database()
+    bill = await create_bill(client)
+    before = await bill_service.get_bill(db, bill["id"])
+    archived = await bill_service.archive_bill(db, bill["id"])
+    assert before is not None and archived is not None
+    assert archived.archived_at is not None
+    assert archived.status == before.status
+    assert archived.due_date == before.due_date
+
+
+async def test_unarchive_clears_archived_at(client: AsyncClient):
+    db = get_database()
+    bill = await create_bill(client)
+    before = await bill_service.get_bill(db, bill["id"])
+    await bill_service.archive_bill(db, bill["id"])
+    restored = await bill_service.unarchive_bill(db, bill["id"])
+    assert before is not None and restored is not None
+    assert restored.archived_at is None
+    assert restored.status == before.status
+    assert restored.due_date == before.due_date
+
+
+async def test_archive_is_idempotent(client: AsyncClient):
+    db = get_database()
+    bill = await create_bill(client)
+    first = await bill_service.archive_bill(db, bill["id"])
+    second = await bill_service.archive_bill(db, bill["id"])
+    assert first is not None and second is not None
+    assert second.archived_at is not None
+    assert second.archived_at == first.archived_at
+
+
+async def test_archive_unknown_or_invalid_id_returns_none(client: AsyncClient):
+    db = get_database()
+    for bad_id in ("nope", str(ObjectId())):
+        assert await bill_service.archive_bill(db, bad_id) is None
+        assert await bill_service.unarchive_bill(db, bad_id) is None
+
+
+async def test_get_all_bills_excludes_archived(client: AsyncClient):
+    db = get_database()
+    keep = await create_bill(client, {"name": "Keep"})
+    gone = await create_bill(client, {"name": "Gone"})
+    await bill_service.archive_bill(db, gone["id"])
+    assert [b.id for b in await bill_service.get_all_bills(db)] == [keep["id"]]
+    result = await bill_service.get_all_bills(db, status="upcoming")
+    assert [b.id for b in result] == [keep["id"]]
+
+
+async def test_get_all_bills_archived_returns_only_archived_sorted_by_name(client: AsyncClient):
+    db = get_database()
+    zeta = await create_bill(client, {"name": "Zeta"})
+    alpha = await create_bill(client, {"name": "Alpha"})
+    await create_bill(client, {"name": "Active"})
+    await bill_service.archive_bill(db, zeta["id"])
+    await bill_service.archive_bill(db, alpha["id"])
+    result = await bill_service.get_all_bills(db, archived=True)
+    assert [b.name for b in result] == ["Alpha", "Zeta"]
+
+
+async def test_paid_filter_excludes_archived_recurring_paid_this_cycle(client: AsyncClient):
+    db = get_database()
+    due = soon()
+    bill = await create_bill(client, {"due_date": due.isoformat()})
+    await pay_bill(client, bill["id"], due - timedelta(days=1))
+    assert bill["id"] in [b.id for b in await bill_service.get_all_bills(db, status="paid")]
+    await bill_service.archive_bill(db, bill["id"])
+    assert bill["id"] not in [b.id for b in await bill_service.get_all_bills(db, status="paid")]
+
+
+async def test_legacy_bill_without_archived_at_field_is_active(client: AsyncClient):
+    db = get_database()
+    now = datetime.now(UTC)
+    await db.bills.insert_one({
+        "name": "Legacy",
+        "amount": 10.0,
+        "due_date": now + timedelta(days=5),
+        "category": "utilities",
+        "status": "upcoming",
+        "recurring": False,
+        "created_at": now,
+        "updated_at": now,
+    })
+    assert [b.name for b in await bill_service.get_all_bills(db)] == ["Legacy"]
+    assert await bill_service.any_bills_exist(db) is True
+
+
+async def test_dashboard_stats_exclude_archived(client: AsyncClient):
+    db = get_database()
+    due = soon()
+    one_off = {"due_date": due.isoformat(), "recurring": False, "frequency": None}
+    await create_bill(client, {"name": "Active", **one_off})
+    archived_upcoming = await create_bill(client, {"name": "Archived", **one_off})
+    archived_paid = await create_bill(client, {"name": "ArchivedPaid", "due_date": due.isoformat()})
+    await pay_bill(client, archived_paid["id"], due - timedelta(days=1))
+    await bill_service.archive_bill(db, archived_upcoming["id"])
+    await bill_service.archive_bill(db, archived_paid["id"])
+
+    stats = await bill_service.get_dashboard_stats(db)
+    assert stats["total"] == 1
+    assert stats["upcoming"] == 1
+    assert stats["paid"] == 0
+    assert len(stats["due_soon"]) == 1
+
+
+async def test_any_bills_exist_false_when_all_archived(client: AsyncClient):
+    db = get_database()
+    bill = await create_bill(client)
+    await bill_service.archive_bill(db, bill["id"])
+    assert await bill_service.any_bills_exist(db) is False
+
+
+async def test_delete_without_payments_deletes(client: AsyncClient):
+    db = get_database()
+    bill = await create_bill(client)
+    assert await bill_service.delete_bill(db, bill["id"]) == DeleteResult.deleted
+    assert await bill_service.get_bill(db, bill["id"]) is None
+
+
+async def test_delete_with_payments_refused(client: AsyncClient):
+    db = get_database()
+    due = soon()
+    bill = await create_bill(client, {"due_date": due.isoformat()})
+    await pay_bill(client, bill["id"], due - timedelta(days=1))
+    assert await bill_service.bill_has_payments(db, bill["id"]) is True
+    assert await bill_service.delete_bill(db, bill["id"]) == DeleteResult.has_payments
+    assert await bill_service.get_bill(db, bill["id"]) is not None
+
+
+async def test_delete_unknown_returns_not_found(client: AsyncClient):
+    db = get_database()
+    for bad_id in ("nope", str(ObjectId())):
+        assert await bill_service.delete_bill(db, bad_id) == DeleteResult.not_found
