@@ -1,0 +1,54 @@
+{% extends "reports/_layout.html" %}
+{% macro tile(label, value, sub, accent=False) %}
+<div class="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
+  <p class="text-xs font-medium uppercase tracking-wide text-slate-600">{{ label }}</p>
+  <p class="mt-1 text-3xl font-bold {% if accent %}text-green-700{% else %}text-slate-800{% endif %}">{{ value | currency }}</p>
+  <p class="mt-1 text-[13px] text-slate-600">{{ sub }}</p>
+</div>
+{% endmacro %}
+{% macro chart_card(title, subtitle, kind, canvas_id, source, label, height="h-64") %}
+<section class="bg-white border border-slate-200 rounded-xl shadow-sm p-6 flex flex-col gap-3">
+  <h2 class="text-base font-semibold text-slate-800">{{ title }}</h2>
+  <p class="text-xs text-slate-500">{{ subtitle }}</p>
+  {% if has_payments %}
+  <div class="relative {{ height }}">
+    <canvas id="{{ canvas_id }}" data-chart="{{ kind }}" data-source="{{ source }}" role="img" aria-label="{{ label }}"></canvas>
+  </div>
+  {% else %}
+  <p class="text-sm text-slate-600 py-8 text-center">No payments in this period.</p>
+  {% endif %}
+</section>
+{% endmacro %}
+{% block report %}
+<div class="grid gap-5 grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
+  {{ tile("Paid this month", paid_this_month, paid_this_month_count ~ (" payment" if paid_this_month_count == 1 else " payments")) }}
+  {{ tile("Last month", last_month, "Previous calendar month") }}
+  {{ tile("Projected next month", projected_next_month, "From active recurring bills", True) }}
+  {{ tile("Monthly average", monthly_average, "per month, complete months") }}
+</div>
+
+<div class="grid gap-6 grid-cols-[repeat(auto-fit,minmax(420px,1fr))]">
+  <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-6 flex flex-col gap-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="text-base font-semibold text-slate-800">Monthly spend</h2>
+      <div class="flex flex-wrap items-center gap-5 text-[13px] text-slate-600">
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-[3px] bg-green-700"></span>Paid</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-[3px] bg-green-100 border-[1.5px] border-dashed border-green-700"></span>Projected from recurring bills</span>
+        <label class="flex items-center gap-2 text-[13px] text-slate-500"><input type="checkbox" disabled> Trend line (later)</label>
+      </div>
+    </div>
+    <div class="relative h-64">
+      <canvas id="chart-monthly-total" data-chart="monthly-total" data-source="report-monthly" role="img"
+              aria-label="Monthly spend for {{ range_phrase | lower }} plus 3 projected months"></canvas>
+    </div>
+    <p class="text-xs text-slate-500">Variable bills are projected from the average of their last 3 payments.</p>
+  </section>
+
+  {{ chart_card("Spend by category", range_phrase, "category-bars", "chart-categories", "report-summary", "Spend by category, " ~ (range_phrase | lower)) }}
+  {{ chart_card("Weekly totals", "Last 12 weeks", "weekly", "chart-weekly", "report-summary", "Weekly payment totals for the last 12 weeks") }}
+  {{ chart_card("Payment methods", "Number of payments, " ~ (range_phrase | lower), "methods", "chart-methods", "report-summary", "Payments by method, " ~ (range_phrase | lower)) }}
+</div>
+
+<script type="application/json" id="report-summary">{{ summary | tojson }}</script>
+<script type="application/json" id="report-monthly">{{ monthly | tojson }}</script>
+{% endblock %}

@@ -31,6 +31,7 @@ app.mount(
 app.include_router(dashboard.router)
 app.include_router(bills.web_router)
 app.include_router(payments.web_router)
+app.include_router(reports.web_router)
 app.include_router(bills.api_router, prefix="/api/v1")
 app.include_router(payments.api_router, prefix="/api/v1")
 app.include_router(reports.api_router, prefix="/api/v1")

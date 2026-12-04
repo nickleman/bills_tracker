@@ -1,6 +1,8 @@
 from datetime import date
+from typing import get_args
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, Response
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.database import get_database
@@ -14,6 +16,7 @@ from app.models.report import (
 )
 from app.services import report_service
 from app.services.report_service import RangeKey
+from app.views import templates
 
 
 def get_today() -> date:
@@ -21,6 +24,67 @@ def get_today() -> date:
 
 
 web_router = APIRouter(tags=["reports-web"])
+
+_ONE_YEAR = 365 * 24 * 60 * 60
+_RANGE_KEYS: tuple[str, ...] = get_args(RangeKey)
+RANGE_LABELS: dict[str, str] = {"6m": "6 mo", "12m": "12 mo", "24m": "24 mo", "all": "All"}
+_RANGE_PHRASES: dict[str, str] = {
+    "6m": "Last 6 months",
+    "12m": "Last 12 months",
+    "24m": "Last 24 months",
+    "all": "All time",
+}
+
+
+async def page_range(
+    range: RangeKey | None = Query(None),
+    reports_range: str | None = Cookie(None),
+) -> RangeKey:
+    """Resolve the page range: query value, else a valid cookie, else 12m."""
+    if range is not None:
+        return range
+    if reports_range in _RANGE_KEYS:
+        return reports_range  # ty: ignore[invalid-return-type]
+    return "12m"
+
+
+def remember_range(request: Request, response: Response, range_key: RangeKey) -> None:
+    """Persist the range in a cookie, but only when it was chosen via the query string."""
+    if "range" in request.query_params:
+        response.set_cookie("reports_range", range_key, max_age=_ONE_YEAR, samesite="lax")
+
+
+@web_router.get("/reports", response_class=HTMLResponse)
+async def overview(
+    request: Request,
+    range_key: RangeKey = Depends(page_range),
+    db: AsyncDatabase = Depends(get_database),
+    today: date = Depends(get_today),
+) -> Response:
+    start, end = await report_service.get_range(db, range_key, today)
+    summary = await report_service.get_summary_report(db, start, end, today)
+    monthly = await report_service.get_monthly_report(db, start, end, today)
+    resp = templates.TemplateResponse(
+        request,
+        "reports/overview.html",
+        {
+            "summary": summary.model_dump(mode="json"),
+            "monthly": monthly.model_dump(mode="json"),
+            "has_payments": summary.has_payments,
+            "paid_this_month": summary.paid_this_month,
+            "paid_this_month_count": summary.paid_this_month_count,
+            "last_month": summary.last_month,
+            "projected_next_month": summary.projected_next_month,
+            "monthly_average": summary.monthly_average,
+            "range_key": range_key,
+            "range_labels": RANGE_LABELS,
+            "range_phrase": _RANGE_PHRASES[range_key],
+            "active_tab": "overview",
+        },
+    )
+    remember_range(request, resp, range_key)
+    return resp
+
 
 api_router = APIRouter(prefix="/reports", tags=["reports-api"])
 
