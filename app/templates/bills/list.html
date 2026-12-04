@@ -38,98 +38,23 @@
   </a>
 </div>
 
-<div class="bg-white rounded-xl shadow-sm border border-slate-200">
-  {% if bills %}
-  <table class="w-full text-sm">
-    <thead class="bg-slate-50 text-slate-500 text-xs uppercase">
-      <tr>
-        <th class="px-6 py-3 text-left">Name</th>
-        <th class="px-6 py-3 text-left">Category</th>
-        <th class="px-6 py-3 text-left">Due Date</th>
-        <th class="px-6 py-3 text-right">Amount</th>
-        <th class="px-6 py-3 text-center">Status</th>
-        <th class="px-6 py-3 text-center">Recurring</th>
-        <th class="px-6 py-3 text-center">Actions</th>
-      </tr>
-    </thead>
-    <tbody class="divide-y divide-slate-100">
-      {% for bill in bills %}
-      <tr class="hover:bg-slate-50 transition">
-        <td class="px-6 py-3 font-medium text-slate-800">
-          <a href="/bills/{{ bill.id }}" class="hover:text-green-700 transition">{{ bill.name }}</a>
-        </td>
-        <td class="px-6 py-3 text-slate-500">{{ bill.category.value | capitalize }}</td>
-        <td class="px-6 py-3 text-slate-600">{{ bill.due_date | date_fmt }}</td>
-        <td class="px-6 py-3 text-right font-semibold">{{ bill.amount | currency }}</td>
-        <td class="px-6 py-3 text-center">
-          {% if active_status == 'paid' or bill.status.value == 'paid' %}
-            <span class="inline-block bg-green-100 text-green-700 text-xs px-2 py-0.5 rounded-full font-medium">Paid</span>
-          {% elif bill.status.value == 'overdue' %}
-            <span class="inline-block bg-red-100 text-red-700 text-xs px-2 py-0.5 rounded-full font-medium">Overdue</span>
-          {% else %}
-            <span class="inline-block bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full font-medium">Upcoming</span>
-          {% endif %}
-        </td>
-        <td class="px-6 py-3 text-center text-slate-500">
-          {% if bill.recurring %}
-            <span class="text-xs text-slate-600">✓ {{ bill.frequency.value | capitalize }}</span>
-            {% if bill.autopay %}
-            <span class="ml-1 text-xs bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded-full font-medium">Autopay</span>
-            {% endif %}
-          {% else %}—{% endif %}
-        </td>
-        <td class="px-6 py-3 text-center">
-          <div class="flex items-center justify-center gap-3">
-            <a href="/bills/{{ bill.id }}/edit" title="Edit"
-               class="text-slate-400 hover:text-green-700 transition">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
-              </svg>
-            </a>
-            {% if archived_view %}
-            <form method="post" action="/bills/{{ bill.id }}/unarchive">
-              <button type="submit" title="Unarchive"
-                      class="text-slate-400 hover:text-green-700 transition">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                </svg>
-              </button>
-            </form>
-            {% else %}
-            <form method="post" action="/bills/{{ bill.id }}/archive"
-                  onsubmit='return confirm({{ ('Archive ' ~ bill.name ~ '?') | tojson }})'>
-              <button type="submit" title="Archive"
-                      class="text-slate-400 hover:text-green-700 transition">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
-                </svg>
-              </button>
-            </form>
-            {% endif %}
-          </div>
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  {% if active_status == 'overdue' and any_bills_exist %}
-  <p class="px-6 py-12 text-center text-green-600 text-sm font-medium">
-    No overdue bills — great work!
-  </p>
-  {% elif archived_view %}
-  <p class="px-6 py-12 text-center text-slate-400 text-sm">
-    No archived bills.
-  </p>
-  {% else %}
-  <p class="px-6 py-12 text-center text-slate-400 text-sm">
-    No bills found.
-    <a href="/bills/new" class="text-green-700 hover:underline ml-1">Add your first bill</a>
-  </p>
-  {% endif %}
-  {% endif %}
+<form id="bill-filter" class="mb-4" onsubmit="return false" hx-sync="this:replace"
+      hx-get="/bills/table" hx-target="#bill-table"
+      hx-trigger="input changed delay:200ms from:input[name=q], submit">
+  <input type="search" name="q" autocomplete="off" placeholder="Search bills by name"
+         aria-label="Search bills by name"
+         class="w-full sm:w-80 text-sm px-3 py-2 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-green-700/40">
+  {% if active_status %}<input type="hidden" name="status" value="{{ active_status }}">{% endif %}
+  {% if archived_view %}<input type="hidden" name="archived" value="1">{% endif %}
+</form>
+
+<div id="bill-table" class="bg-white rounded-xl shadow-sm border border-slate-200">
+  {% include "bills/_table.html" %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+</script>
 {% endblock %}
