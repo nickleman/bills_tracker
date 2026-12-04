@@ -147,7 +147,7 @@ window.reportCharts = window.reportCharts || {};
         borderColor: PAID, backgroundColor: PAID, borderWidth: 2, pointRadius: 8, pointHoverRadius: 9,
         pointBorderColor: "#fff", pointBorderWidth: 2, tension: 0,
       }];
-      if (data.average !== null) {
+      if (data.average !== null && data.points.length > 1) {
         datasets.push({
           label: "Average", data: data.points.map(function () { return data.average; }),
           borderColor: METHOD, borderWidth: 1.5, borderDash: [4, 4], pointRadius: 0, pointHoverRadius: 0,

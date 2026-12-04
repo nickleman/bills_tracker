@@ -138,7 +138,14 @@ async def test_bills_page_default_bill(client, fixed_today):  # noqa: F811
     for name in ("Electric", "Netflix", "Zoo Insurance"):
         assert name in html
     assert "Old Gym" not in html
-    assert 'aria-current="page"' in html
+    assert 'aria-current="true"' in _row_region(html, "Netflix")
+    assert html.count("data-bill-row") == 3
+    assert (
+        re.findall(r"<a [^>]*data-bill-row[^>]*>", html).count(
+            re.search(r'<a [^>]*aria-current="true"[^>]*data-bill-row[^>]*>', html).group(0)
+        )
+        == 1
+    )
 
 
 async def test_bills_page_detail_and_rows(client, fixed_today):  # noqa: F811
@@ -209,3 +216,22 @@ async def test_bills_list_filters(client, fixed_today):  # noqa: F811
     assert (await client.get("/reports/bills/list?bill=nope")).status_code == 200
     r = await client.get("/reports/bills/list")
     assert r.headers["hx-push-url"] == "/reports/bills"
+
+
+async def test_sidebar_only_reports_active(client, fixed_today):  # noqa: F811
+    await seed_bills(get_database())
+    html = (await client.get("/reports/bills")).text
+    active = re.findall(
+        r'<a href="(/[a-z]*)"[^>]*?class="[^"]*?bg-slate-700 text-white', html, re.S
+    )
+    assert active == ["/reports"]
+
+
+async def test_hostile_query_escaped(client, fixed_today):  # noqa: F811
+    await seed_bills(get_database())
+    evil = "%3Cscript%3Ex%3C/script%3E"
+    page = await client.get(f"/reports/bills?q={evil}")
+    assert "<script>x</script>" not in page.text
+    assert "&lt;script&gt;x&lt;/script&gt;" in page.text
+    part = await client.get(f"/reports/bills/list?q={evil}")
+    assert "<script>x</script>" not in part.text
