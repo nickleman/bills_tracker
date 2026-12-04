@@ -99,3 +99,14 @@ def test_average_of_last():
     assert average_of_last([120, 110, 100, 90]) == 110
     assert average_of_last([50]) == 50
     assert average_of_last([]) is None
+
+
+def test_project_overdue_cadence_landing_on_today():
+    # Missed Nov 4 cycle (shown as today) plus the Dec 4 cycle that is due today.
+    assert project_occurrences(date(2026, 11, 4), M, T, horizon_end(T)) == [
+        T,
+        T,
+        date(2027, 1, 4),
+        date(2027, 2, 4),
+        date(2027, 3, 4),
+    ]
