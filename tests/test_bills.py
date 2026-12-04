@@ -143,3 +143,17 @@ class TestDeleteBill:
     async def test_returns_404_for_missing_bill(self, client: AsyncClient):
         resp = await client.delete("/api/v1/bills/000000000000000000000000")
         assert resp.status_code == 404
+
+
+class TestBillWebForms:
+    async def test_edit_form_submit_button_says_save_changes(self, client: AsyncClient):
+        bill = await create_bill(client)
+        resp = await client.get(f"/bills/{bill['id']}/edit")
+        assert resp.status_code == 200
+        assert "Save Changes" in resp.text
+
+    async def test_new_form_submit_button_says_add_bill(self, client: AsyncClient):
+        resp = await client.get("/bills/new")
+        assert resp.status_code == 200
+        assert "Add Bill" in resp.text
+        assert "Save Changes" not in resp.text

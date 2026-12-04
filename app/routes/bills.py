@@ -53,6 +53,7 @@ async def bills_new(request: Request):
             "methods": PaymentMethod,
             "action": "/bills",
             "title": "Add Bill",
+            "submit_label": "Add Bill",
         },
     )
 
@@ -131,6 +132,7 @@ async def bills_edit_form(
             "methods": PaymentMethod,
             "action": f"/bills/{bill_id}/edit",
             "title": "Edit Bill",
+            "submit_label": "Save Changes",
         },
     )
 
