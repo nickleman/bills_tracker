@@ -128,3 +128,18 @@ class TestDeletePayment:
     async def test_returns_404_for_missing_payment(self, client: AsyncClient):
         resp = await client.delete("/api/v1/payments/000000000000000000000000")
         assert resp.status_code == 404
+
+
+class TestPaymentWebForm:
+    async def test_create_payment_redirects_to_dashboard(self, client: AsyncClient, bill_id: str):
+        resp = await client.post(
+            "/payments",
+            data={
+                "bill_id": bill_id,
+                "amount_paid": "80.00",
+                "paid_date": "2025-02-19",
+                "payment_method": "bank_transfer",
+            },
+        )
+        assert resp.status_code == 303
+        assert resp.headers["location"] == "/"

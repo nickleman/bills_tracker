@@ -70,7 +70,7 @@ async def payments_create(
         notes=notes or None,
     )
     await payment_service.create_payment(db, data)
-    return RedirectResponse(url="/payments", status_code=303)
+    return RedirectResponse(url="/", status_code=303)
 
 
 @web_router.post("/payments/{payment_id}/delete")
