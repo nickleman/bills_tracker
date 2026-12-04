@@ -1,0 +1,9 @@
+{% set pill_params = params if params is defined else request.query_params %}
+<div id="range-pills" {% if oob %}hx-swap-oob="true" {% endif %}class="flex flex-wrap gap-2" role="group" aria-label="Date range">
+  {% for key, label in range_labels.items() %}
+  <a href="{{ query_with(pill_params, range=key) }}"
+     {% if key == range_key %}aria-current="true"{% endif %}
+     class="text-xs font-medium px-3 py-1.5 rounded-full border transition
+            {% if key == range_key %}bg-green-700 text-white border-green-700{% else %}bg-white text-slate-600 border-slate-200 hover:bg-slate-100{% endif %}">{{ label }}</a>
+  {% endfor %}
+</div>

@@ -1,0 +1,423 @@
+"""Reports & graphs: pure date/projection helpers and async report builders."""
+
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta
+from typing import Any, Literal
+
+from bson import ObjectId
+from bson.errors import InvalidId
+from dateutil.relativedelta import relativedelta
+from pymongo.asynchronous.database import AsyncDatabase
+
+from app.models.bill import Bill, BillCategory, BillFrequency, BillStatus
+from app.models.payment import PaymentMethod
+from app.models.report import (
+    CATEGORY_COLORS,
+    CATEGORY_ORDER,
+    BillDetail,
+    BillRow,
+    BillSort,
+    CategoryRow,
+    MonthlyReport,
+    MonthPoint,
+    NamedAmount,
+    NamedCount,
+    PaymentPoint,
+    RecentPayment,
+    SummaryReport,
+    WeekPoint,
+    category_label,
+)
+from app.services.bill_service import ACTIVE
+
+RangeKey = Literal["6m", "12m", "24m", "all"]
+
+_RANGE_MONTHS: dict[str, int] = {"6m": 6, "12m": 12, "24m": 24}
+
+
+def month_start(d: date) -> date:
+    return d.replace(day=1)
+
+
+def month_end(d: date) -> date:
+    """Last day of d's month."""
+    return month_start(d) + relativedelta(months=1) - timedelta(days=1)
+
+
+def resolve_range(key: RangeKey, today: date, earliest_payment: date | None) -> tuple[date, date]:
+    """Return (start, end) for a range key; end is the last day of today's month.
+
+    Ending at month-end keeps payments recorded ahead (dated later this month) visible.
+    """
+    end = month_end(today)
+    if key == "all":
+        return month_start(earliest_payment or today), end
+    months = _RANGE_MONTHS[key]
+    return month_start(today) - relativedelta(months=months - 1), end
+
+
+def month_starts(start: date, end: date) -> list[date]:
+    """First-of-month for every month touching [start, end]."""
+    out: list[date] = []
+    cur = month_start(start)
+    while cur <= end:
+        out.append(cur)
+        cur += relativedelta(months=1)
+    return out
+
+
+def horizon_end(today: date) -> date:
+    """Last day of the month three months after today's month."""
+    return month_start(today) + relativedelta(months=4) - timedelta(days=1)
+
+
+def project_occurrences(
+    due: date, delta: relativedelta | None, today: date, horizon: date
+) -> list[date]:
+    """Projected due dates up to the horizon.
+
+    An overdue occurrence is returned dated today; recurring bills then
+    continue on their original schedule (computed from `due` to avoid drift).
+    """
+    if delta is None:
+        d = today if due < today else due
+        return [d] if d <= horizon else []
+    out: list[date] = []
+    if due < today:
+        out.append(today)
+    k = 0
+    while due + delta * k < today:
+        k += 1
+    while (d := due + delta * k) <= horizon:
+        out.append(d)
+        k += 1
+    return out
+
+
+def week_starts(today: date, count: int) -> list[date]:
+    """Mondays, oldest first; the last is this week's Monday."""
+    monday = today - timedelta(days=today.weekday())
+    return [monday - timedelta(weeks=count - 1 - i) for i in range(count)]
+
+
+def change_pct(trailing: float, prior: float) -> int | None:
+    if not prior:
+        return None
+    return round((trailing - prior) / prior * 100)
+
+
+def average_of_last(amounts_newest_first: list[float], n: int = 3) -> float | None:
+    recent = amounts_newest_first[:n]
+    if not recent:
+        return None
+    return sum(recent) / len(recent)
+
+
+# --- async builders -------------------------------------------------------
+
+
+def _zero() -> dict[BillCategory, float]:
+    return {c: 0.0 for c in CATEGORY_ORDER}
+
+
+def _bounds(start: date, end: date) -> dict[str, Any]:
+    """Naive datetime filter for start <= paid_date < end + 1 day."""
+    return {
+        "$gte": datetime.combine(start, time.min),
+        "$lt": datetime.combine(end + timedelta(days=1), time.min),
+    }
+
+
+async def _load_bills(db: AsyncDatabase) -> dict[str, Bill]:
+    return {str(d["_id"]): Bill(**d) async for d in db.bills.find({})}
+
+
+async def _earliest_payment_month(db: AsyncDatabase) -> date | None:
+    doc = await db.payments.find_one({}, sort=[("paid_date", 1)])
+    return month_start(doc["paid_date"].date()) if doc else None
+
+
+async def _complete_months(db: AsyncDatabase, start: date, end: date, cur: date) -> list[date]:
+    """Complete months averaged over: from the later of range start and the first
+    month with any payment, up to the month before the current one."""
+    earliest = await _earliest_payment_month(db)
+    if earliest is None:
+        return []
+    first = max(month_start(start), earliest)
+    return [m for m in month_starts(first, end) if m < cur]
+
+
+async def get_range(db: AsyncDatabase, key: RangeKey, today: date) -> tuple[date, date]:
+    earliest: date | None = None
+    if key == "all":
+        doc = await db.payments.find_one({}, sort=[("paid_date", 1)])
+        earliest = doc["paid_date"].date() if doc else None
+    return resolve_range(key, today, earliest)
+
+
+async def get_projection(db: AsyncDatabase, today: date) -> dict[date, dict[BillCategory, float]]:
+    cur = month_start(today)
+    out = {cur + relativedelta(months=i): _zero() for i in range(4)}
+    horizon = horizon_end(today)
+    amounts: dict[str, list[float]] = defaultdict(list)
+    async for p in db.payments.find({}, sort=[("paid_date", -1)]):
+        amounts[str(p["bill_id"])].append(p["amount_paid"])
+    async for doc in db.bills.find(ACTIVE):
+        bill = Bill(**doc)
+        if not bill.recurring and bill.status not in (BillStatus.upcoming, BillStatus.overdue):
+            continue
+        delta = (
+            BillFrequency(bill.frequency).as_delta() if bill.recurring and bill.frequency else None
+        )
+        avg = average_of_last(amounts.get(str(bill.id), []))
+        amount = avg if avg is not None else bill.amount
+        for occ in project_occurrences(bill.due_date.date(), delta, today, horizon):
+            out[month_start(occ)][BillCategory(bill.category)] += amount
+    return out
+
+
+async def get_monthly_report(
+    db: AsyncDatabase, start: date, end: date, today: date
+) -> MonthlyReport:
+    bills = await _load_bills(db)
+    paid: dict[date, dict[BillCategory, float]] = defaultdict(_zero)
+    any_payment = False
+    async for p in db.payments.find({"paid_date": _bounds(start, end)}):
+        bill = bills.get(str(p["bill_id"]))
+        if bill is None:
+            continue
+        any_payment = True
+        paid[month_start(p["paid_date"].date())][BillCategory(bill.category)] += p["amount_paid"]
+
+    projection = await get_projection(db, today)
+    cur = month_start(today)
+    in_range = month_starts(start, end)
+    all_months = in_range + [in_range[-1] + relativedelta(months=i) for i in (1, 2, 3)]
+    points: list[MonthPoint] = []
+    for m in all_months:
+        is_future = m > cur
+        is_current = m == cur
+        pbc = _zero() if is_future else {**_zero(), **paid.get(m, {})}
+        proj = projection.get(m, _zero()) if m >= cur else _zero()
+        points.append(
+            MonthPoint(
+                month=m,
+                label=m.strftime("%b %Y"),
+                paid=round(sum(pbc.values()), 2),
+                projected=round(sum(proj.values()), 2),
+                is_current=is_current,
+                is_future=is_future,
+                paid_by_category={c: round(v, 2) for c, v in pbc.items()},
+                projected_by_category={c: round(v, 2) for c, v in proj.items()},
+            )
+        )
+
+    complete = await _complete_months(db, start, end, cur)
+    prev = cur - relativedelta(months=1)
+    next_month = cur + relativedelta(months=1)
+    rows: list[CategoryRow] = []
+    for c in CATEGORY_ORDER:
+        total = sum(paid[m][c] for m in in_range if m in paid)
+        nxt = projection[next_month][c]
+        if not total and not nxt:
+            continue
+        avg = sum(paid[m][c] for m in complete if m in paid) / len(complete) if complete else 0
+        rows.append(
+            CategoryRow(
+                category=c,
+                label=category_label(c),
+                color=CATEGORY_COLORS[c],
+                last_month=round(paid[prev][c] if prev in paid else 0, 2),
+                monthly_average=round(avg, 2),
+                total=round(total, 2),
+                next_projected=round(nxt, 2),
+            )
+        )
+    return MonthlyReport(
+        start=start, end=end, months=points, categories=rows, has_payments=any_payment
+    )
+
+
+async def get_summary_report(
+    db: AsyncDatabase, start: date, end: date, today: date
+) -> SummaryReport:
+    monthly = await get_monthly_report(db, start, end, today)
+    bills = await _load_bills(db)
+    cur = month_start(today)
+    prev = cur - relativedelta(months=1)
+    by_month = {m.month: m for m in monthly.months}
+
+    cur_count = 0
+    cat_totals: dict[BillCategory, float] = defaultdict(float)
+    methods: dict[str, int] = defaultdict(int)
+    async for p in db.payments.find({"paid_date": _bounds(start, end)}):
+        bill = bills.get(str(p["bill_id"]))
+        if bill is None:
+            continue
+        cat_totals[BillCategory(bill.category)] += p["amount_paid"]
+        methods[PaymentMethod(p["payment_method"]).label] += 1
+        if month_start(p["paid_date"].date()) == cur:
+            cur_count += 1
+
+    complete = await _complete_months(db, start, end, cur)
+    avg = sum(by_month[m].paid for m in complete) / len(complete) if complete else 0
+
+    weeks = week_starts(today, 12)
+    week_totals: dict[date, float] = {w: 0.0 for w in weeks}
+    week_end = weeks[-1] + timedelta(days=6)
+    async for p in db.payments.find({"paid_date": _bounds(weeks[0], week_end)}):
+        d = p["paid_date"].date()
+        week_totals[d - timedelta(days=d.weekday())] += p["amount_paid"]
+
+    next_month = cur + relativedelta(months=1)
+    return SummaryReport(
+        paid_this_month=by_month[cur].paid,
+        paid_this_month_count=cur_count,
+        last_month=by_month[prev].paid if prev in by_month else 0,
+        projected_next_month=by_month[next_month].projected,
+        monthly_average=round(avg, 2),
+        category_totals=[
+            NamedAmount(name=category_label(c), amount=round(v, 2))
+            for c, v in sorted(cat_totals.items(), key=lambda kv: -kv[1])
+            if v
+        ],
+        weekly=[
+            WeekPoint(week_start=w, label=w.strftime("%b %d"), total=round(week_totals[w], 2))
+            for w in weeks
+        ],
+        methods=[
+            NamedCount(name=n, count=c) for n, c in sorted(methods.items(), key=lambda kv: -kv[1])
+        ],
+        has_payments=monthly.has_payments,
+    )
+
+
+# --- per-bill rows & detail -------------------------------------------------
+
+
+async def _payments_by_bill(db: AsyncDatabase) -> dict[str, list[dict[str, Any]]]:
+    """All payments grouped by bill id, newest first."""
+    grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    async for p in db.payments.find({}).sort("paid_date", -1):
+        grouped[str(p["bill_id"])].append(p)
+    return grouped
+
+
+def _make_row(bill_id: str, bill: Bill, payments: list[dict[str, Any]], today: date) -> BillRow:
+    one_ago = today - relativedelta(years=1)
+    two_ago = today - relativedelta(years=2)
+    end = month_end(today)
+    trailing = prior = 0.0
+    for p in payments:
+        d = p["paid_date"].date()
+        if one_ago < d <= end:
+            trailing += p["amount_paid"]
+        elif two_ago < d <= one_ago:
+            prior += p["amount_paid"]
+    last = payments[0] if payments else None
+    category = BillCategory(bill.category)
+    return BillRow(
+        id=bill_id,
+        name=bill.name,
+        category=category,
+        category_label=category_label(category),
+        archived=bill.archived_at is not None,
+        last_payment_amount=last["amount_paid"] if last else None,
+        last_payment_date=last["paid_date"].date() if last else None,
+        trailing_12=round(trailing, 2),
+        prior_12=round(prior, 2),
+        change_pct=change_pct(trailing, prior),
+    )
+
+
+async def get_bill_rows(
+    db: AsyncDatabase,
+    today: date,
+    q: str | None = None,
+    category: BillCategory | None = None,
+    sort: BillSort = "name",
+    include_archived: bool = False,
+) -> list[BillRow]:
+    bills = await _load_bills(db)
+    grouped = await _payments_by_bill(db)
+    needle = q.lower() if q else None
+    rows: list[BillRow] = []
+    for bid, bill in bills.items():
+        if bill.archived_at is not None and not include_archived:
+            continue
+        if needle and needle not in bill.name.lower():
+            continue
+        if category is not None and BillCategory(bill.category) != category:
+            continue
+        rows.append(_make_row(bid, bill, grouped.get(bid, []), today))
+
+    rows.sort(key=lambda r: r.name.lower())
+    if sort == "change":
+        rows.sort(key=lambda r: (r.change_pct is None, -abs(r.change_pct or 0)))
+    elif sort == "spend":
+        rows.sort(key=lambda r: -r.trailing_12)
+    elif sort == "recent":
+        rows.sort(key=lambda r: (r.last_payment_date is None, _neg_ordinal(r.last_payment_date)))
+    return rows
+
+
+def _neg_ordinal(d: date | None) -> int:
+    return -d.toordinal() if d else 0
+
+
+async def get_bill_detail(
+    db: AsyncDatabase, bill_id: str, start: date, end: date, today: date
+) -> BillDetail | None:
+    try:
+        oid = ObjectId(bill_id)
+    except (InvalidId, TypeError):
+        return None
+    doc = await db.bills.find_one({"_id": oid})
+    if doc is None:
+        return None
+    bill = Bill(**doc)
+    payments = [p async for p in db.payments.find({"bill_id": bill_id}).sort("paid_date", -1)]
+    row = _make_row(bill_id, bill, payments, today)
+
+    lo = datetime.combine(start, time.min)
+    hi = datetime.combine(end + timedelta(days=1), time.min)
+    points = sorted(
+        (
+            PaymentPoint(date=p["paid_date"].date(), amount=p["amount_paid"])
+            for p in payments
+            if lo <= p["paid_date"] < hi
+        ),
+        key=lambda pt: pt.date,
+    )
+    # min/max return the first extreme in iteration order (oldest first), so ties pick earliest.
+    highest = max(points, key=lambda pt: pt.amount) if points else None
+    lowest = min(points, key=lambda pt: pt.amount) if points else None
+    average = round(sum(pt.amount for pt in points) / len(points), 2) if points else None
+    return BillDetail(
+        row=row,
+        frequency=BillFrequency(bill.frequency).value.title() if bill.frequency else None,
+        autopay=bill.autopay,
+        autopay_method=PaymentMethod(bill.autopay_method).label if bill.autopay_method else None,
+        average=average,
+        highest=highest,
+        lowest=lowest,
+        count=len(points),
+        points=points,
+        recent=[
+            RecentPayment(
+                date=p["paid_date"].date(),
+                amount=p["amount_paid"],
+                method=PaymentMethod(p["payment_method"]).label,
+            )
+            for p in payments[:5]
+        ],
+    )
+
+
+async def default_bill_id(db: AsyncDatabase) -> str | None:
+    active_ids = {str(d["_id"]) async for d in db.bills.find(ACTIVE, {"_id": 1})}
+    async for p in db.payments.find({}).sort("paid_date", -1):
+        if str(p["bill_id"]) in active_ids:
+            return str(p["bill_id"])
+    first = await db.bills.find_one(ACTIVE, sort=[("name", 1)], collation={"locale": "en"})
+    return str(first["_id"]) if first else None

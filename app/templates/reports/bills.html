@@ -1,0 +1,89 @@
+{% extends "reports/_layout.html" %}
+{% block report %}
+<div hx-history="false">
+{% if selected_id is none %}
+<p class="text-sm text-slate-600 py-8 text-center">No bills yet.</p>
+{% else %}
+<div class="flex flex-wrap gap-6 items-start">
+  <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-3 flex flex-col gap-2.5 flex-[1_1_280px] max-w-[340px]">
+    <div class="flex justify-between items-baseline px-1 pt-1">
+      <h2 class="text-sm font-semibold text-slate-800">Bills</h2>
+      <span id="bill-count" class="text-xs text-slate-500">{{ active_count }} active</span>
+    </div>
+    <form id="bill-filter" class="flex flex-col gap-2.5" hx-get="/reports/bills/list" hx-target="#bill-list"
+          hx-trigger="input changed delay:200ms, change" hx-on::submit="event.preventDefault()">
+      <input type="hidden" name="bill" value="{{ selected_id }}">
+      <input type="hidden" name="range" value="{{ range_key }}">
+      <label class="block">
+        <span class="sr-only">Search bills</span>
+        <input type="search" name="q" value="{{ q }}" placeholder="Search bills…"
+               class="w-full text-sm px-3 py-2 border border-slate-300 rounded-lg text-slate-800">
+      </label>
+      <div class="grid grid-cols-2 gap-2">
+        <label class="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">Category
+          <select name="category" class="text-[13px] normal-case font-normal px-2 py-1.5 border border-slate-300 rounded-lg text-slate-800 bg-white min-w-0">
+            <option value="">All categories</option>
+            {% for value, label in categories %}<option value="{{ value }}" {% if value == category %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">Sort
+          <select name="sort" class="text-[13px] normal-case font-normal px-2 py-1.5 border border-slate-300 rounded-lg text-slate-800 bg-white min-w-0">
+            {% for value, label in [("name", "Name"), ("change", "Biggest change"), ("spend", "Highest spend"), ("recent", "Recently paid")] %}
+            <option value="{{ value }}" {% if value == sort %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <label class="flex items-center gap-2 text-[13px] text-slate-600 px-1">
+        <input type="checkbox" name="archived" value="true" class="accent-green-700" {% if archived %}checked{% endif %}> Include archived bills
+      </label>
+    </form>
+    <div id="bill-list" class="max-h-[560px] overflow-y-auto flex flex-col gap-0.5 border-y border-slate-100 py-1.5 px-0.5">
+      {% include "reports/_bill_list.html" %}
+    </div>
+  </section>
+
+  <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-6 flex flex-col gap-4 flex-[999_1_480px] min-w-0">
+    {% set row = detail.row %}
+    <div>
+      <h2 class="text-lg font-bold text-slate-800">{{ row.name }}</h2>
+      <p class="mt-0.5 text-[13px] text-slate-600">
+        {{- [row.category_label, detail.frequency, ("autopay" ~ (" (" ~ detail.autopay_method ~ ")" if detail.autopay_method else "")) if detail.autopay else none] | select | join(" · ") -}}
+      </p>
+    </div>
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-3">
+      {% for label, value, sub in [
+        ("Average", detail.average | currency if detail.average is not none else "—", none),
+        ("Highest", detail.highest.amount | currency if detail.highest else "—", detail.highest.date | date_fmt if detail.highest else none),
+        ("Lowest", detail.lowest.amount | currency if detail.lowest else "—", detail.lowest.date | date_fmt if detail.lowest else none),
+        ("Payments", detail.count, none),
+      ] %}
+      <div class="bg-slate-50 rounded-lg p-3">
+        <p class="text-xs text-slate-600">{{ label }}</p>
+        <p class="mt-0.5 text-lg font-bold text-slate-800">{{ value }}</p>
+        {% if sub %}<p class="text-xs text-slate-600">{{ sub }}</p>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% if detail.count %}
+    <div class="relative h-64">
+      <canvas id="chart-bill" data-chart="bill-line" data-source="report-bill" role="img"
+              aria-label="{{ row.name }} payments over time, with the average as a dashed line"></canvas>
+    </div>
+    {% else %}
+    <p class="text-sm text-slate-600 py-8 text-center">No payments in this period.</p>
+    {% endif %}
+    {% if detail.recent %}
+    <div class="border-t border-slate-100 pt-3 flex flex-col gap-1.5 text-[13px] text-slate-600">
+      <p class="font-semibold text-slate-800">Recent payments</p>
+      {% for p in detail.recent %}
+      <p>{{ p.date | date_fmt }} · {{ p.amount | currency }} · {{ p.method }}</p>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
+</div>
+<script type="application/json" id="report-bill">{{ detail_json | tojson }}</script>
+{% endif %}
+</div>
+{% endblock %}
