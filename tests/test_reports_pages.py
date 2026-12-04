@@ -140,12 +140,8 @@ async def test_bills_page_default_bill(client, fixed_today):  # noqa: F811
     assert "Old Gym" not in html
     assert 'aria-current="true"' in _row_region(html, "Netflix")
     assert html.count("data-bill-row") == 3
-    assert (
-        re.findall(r"<a [^>]*data-bill-row[^>]*>", html).count(
-            re.search(r'<a [^>]*aria-current="true"[^>]*data-bill-row[^>]*>', html).group(0)
-        )
-        == 1
-    )
+    row_tags = re.findall(r"<a [^>]*data-bill-row[^>]*>", html)
+    assert sum('aria-current="true"' in t for t in row_tags) == 1
 
 
 async def test_bills_page_detail_and_rows(client, fixed_today):  # noqa: F811
