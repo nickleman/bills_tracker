@@ -4,7 +4,15 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.database import get_database
-from app.models.bill import BillCategory, BillCreate, BillFrequency, BillStatus, BillUpdate
+from app.models.bill import (
+    BillCategory,
+    BillCreate,
+    BillFrequency,
+    BillSortKey,
+    BillStatus,
+    BillUpdate,
+    SortDir,
+)
 from app.models.payment import PaymentMethod
 from app.services import bill_service
 from app.views import templates
@@ -217,9 +225,15 @@ api_router = APIRouter(prefix="/bills", tags=["bills-api"])
 async def api_list_bills(
     status: str | None = None,
     archived: bool = False,
+    q: str | None = None,
+    sort: BillSortKey = BillSortKey.due,
+    dir: SortDir = SortDir.asc,
     db: AsyncDatabase = Depends(get_database),
 ):
     bills = await bill_service.get_all_bills(db, status=status, archived=archived)
+    bills = bill_service.sort_and_filter(
+        bills, q=q, sort=sort, dir=dir, paid_view=(status == "paid")
+    )
     return [b.model_dump(by_alias=False) for b in bills]
 
 

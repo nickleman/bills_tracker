@@ -2,7 +2,16 @@ import enum
 from datetime import datetime, timedelta, timezone
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
-from app.models.bill import Bill, BillCreate, BillFrequency, BillUpdate
+from app.models.bill import (
+    Bill,
+    BillCategory,
+    BillCreate,
+    BillFrequency,
+    BillSortKey,
+    BillStatus,
+    BillUpdate,
+    SortDir,
+)
 
 # Matches bills where archived_at is null or missing (legacy documents)
 ACTIVE: dict = {"archived_at": None}
@@ -54,6 +63,39 @@ async def get_all_bills(
     async for doc in db.bills.find(query).sort("due_date", 1):
         bills.append(Bill(**doc))
     return bills
+
+
+_STATUS_RANK = {BillStatus.overdue: 0, BillStatus.upcoming: 1, BillStatus.paid: 2}
+
+
+def sort_and_filter(
+    bills: list[Bill],
+    q: str | None = None,
+    sort: BillSortKey = BillSortKey.due,
+    dir: SortDir = SortDir.asc,
+    paid_view: bool = False,
+) -> list[Bill]:
+    """Filter by name substring, then sort. Ties always break by name asc, due date asc."""
+    needle = (q or "").strip().casefold()
+    if needle:
+        bills = [b for b in bills if needle in b.name.casefold()]
+
+    def primary(b: Bill) -> object:
+        match sort:
+            case BillSortKey.name:
+                return b.name.casefold()
+            case BillSortKey.category:
+                return BillCategory(b.category).value
+            case BillSortKey.due:
+                return b.due_date
+            case BillSortKey.amount:
+                return b.amount
+            case BillSortKey.status:
+                return _STATUS_RANK[BillStatus.paid if paid_view else BillStatus(b.status)]
+
+    # Two stable passes: tie-break first, then primary (reverse keeps ties in tie-break order).
+    ordered = sorted(bills, key=lambda b: (b.name.casefold(), b.due_date))
+    return sorted(ordered, key=primary, reverse=dir == SortDir.desc)
 
 
 async def any_bills_exist(db: AsyncDatabase) -> bool:

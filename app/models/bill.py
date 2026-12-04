@@ -21,6 +21,19 @@ class BillStatus(str, Enum):
     overdue = "overdue"
 
 
+class BillSortKey(str, Enum):
+    name = "name"
+    category = "category"
+    due = "due"
+    amount = "amount"
+    status = "status"
+
+
+class SortDir(str, Enum):
+    asc = "asc"
+    desc = "desc"
+
+
 class BillFrequency(str, Enum):
     weekly = "weekly"
     monthly = "monthly"
