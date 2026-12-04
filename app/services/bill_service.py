@@ -1,7 +1,17 @@
+import enum
 from datetime import datetime, timedelta, timezone
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 from app.models.bill import Bill, BillCreate, BillFrequency, BillUpdate
+
+# Matches bills where archived_at is null or missing (legacy documents)
+ACTIVE: dict = {"archived_at": None}
+
+
+class DeleteResult(enum.StrEnum):
+    deleted = "deleted"
+    not_found = "not_found"
+    has_payments = "has_payments"
 
 
 async def _is_recurring_paid_this_cycle(db: AsyncDatabase, bill: Bill) -> bool:
@@ -17,20 +27,27 @@ async def _is_recurring_paid_this_cycle(db: AsyncDatabase, bill: Bill) -> bool:
     }))
 
 
-async def get_all_bills(db: AsyncDatabase, status: str | None = None) -> list[Bill]:
+async def get_all_bills(
+    db: AsyncDatabase, status: str | None = None, archived: bool = False
+) -> list[Bill]:
+    if archived:
+        cursor = db.bills.find({"archived_at": {"$ne": None}}).sort("name", 1)
+        return [Bill(**doc) async for doc in cursor]
+
     if status == "paid":
         # Bills explicitly marked paid (non-recurring and any edge-case recurring)
         bills: list[Bill] = []
-        async for doc in db.bills.find({"status": "paid"}).sort("due_date", 1):
+        async for doc in db.bills.find({**ACTIVE, "status": "paid"}).sort("due_date", 1):
             bills.append(Bill(**doc))
         # Recurring bills whose current cycle has been paid (status stays "upcoming")
-        async for doc in db.bills.find({"recurring": True, "status": {"$ne": "paid"}}).sort("due_date", 1):
+        recurring_query = {**ACTIVE, "recurring": True, "status": {"$ne": "paid"}}
+        async for doc in db.bills.find(recurring_query).sort("due_date", 1):
             bill = Bill(**doc)
             if await _is_recurring_paid_this_cycle(db, bill):
                 bills.append(bill)
         return sorted(bills, key=lambda b: b.due_date)
 
-    query: dict = {}
+    query: dict = {**ACTIVE}
     if status:
         query["status"] = status
     bills = []
@@ -40,7 +57,7 @@ async def get_all_bills(db: AsyncDatabase, status: str | None = None) -> list[Bi
 
 
 async def any_bills_exist(db: AsyncDatabase) -> bool:
-    return await db.bills.count_documents({}, limit=1) > 0
+    return await db.bills.count_documents(ACTIVE, limit=1) > 0
 
 
 async def get_bill(db: AsyncDatabase, bill_id: str) -> Bill | None:
@@ -73,31 +90,61 @@ async def update_bill(db: AsyncDatabase, bill_id: str, data: BillUpdate) -> Bill
     return await get_bill(db, bill_id)
 
 
-async def delete_bill(db: AsyncDatabase, bill_id: str) -> bool:
+async def archive_bill(db: AsyncDatabase, bill_id: str) -> Bill | None:
     if not ObjectId.is_valid(bill_id):
-        return False
+        return None
+    now = datetime.now(timezone.utc)
+    # Only touch unarchived bills so re-archiving keeps the original timestamp
+    await db.bills.update_one(
+        {"_id": ObjectId(bill_id), **ACTIVE},
+        {"$set": {"archived_at": now, "updated_at": now}},
+    )
+    return await get_bill(db, bill_id)
+
+
+async def unarchive_bill(db: AsyncDatabase, bill_id: str) -> Bill | None:
+    if not ObjectId.is_valid(bill_id):
+        return None
+    await db.bills.update_one(
+        {"_id": ObjectId(bill_id)},
+        {"$set": {"archived_at": None, "updated_at": datetime.now(timezone.utc)}},
+    )
+    return await get_bill(db, bill_id)
+
+
+async def bill_has_payments(db: AsyncDatabase, bill_id: str) -> bool:
+    return await db.payments.count_documents({"bill_id": bill_id}, limit=1) > 0
+
+
+async def delete_bill(db: AsyncDatabase, bill_id: str) -> DeleteResult:
+    if not ObjectId.is_valid(bill_id):
+        return DeleteResult.not_found
+    if not await db.bills.count_documents({"_id": ObjectId(bill_id)}, limit=1):
+        return DeleteResult.not_found
+    if await bill_has_payments(db, bill_id):
+        return DeleteResult.has_payments
     result = await db.bills.delete_one({"_id": ObjectId(bill_id)})
-    return result.deleted_count > 0
+    return DeleteResult.deleted if result.deleted_count else DeleteResult.not_found
 
 
 async def get_dashboard_stats(db: AsyncDatabase, days_out: int = 7) -> dict:
     now = datetime.now(timezone.utc)
     dashboard_window_date = now + timedelta(days=days_out)
 
-    total = await db.bills.count_documents({})
-    overdue = await db.bills.count_documents({"status": "overdue"})
-    upcoming = await db.bills.count_documents({"status": "upcoming"})
+    total = await db.bills.count_documents(ACTIVE)
+    overdue = await db.bills.count_documents({**ACTIVE, "status": "overdue"})
+    upcoming = await db.bills.count_documents({**ACTIVE, "status": "upcoming"})
 
-    status_paid = await db.bills.count_documents({"status": "paid"})
+    status_paid = await db.bills.count_documents({**ACTIVE, "status": "paid"})
     recurring_paid = 0
-    async for bill_doc in db.bills.find({"recurring": True, "status": {"$ne": "paid"}}):
+    async for bill_doc in db.bills.find({**ACTIVE, "recurring": True, "status": {"$ne": "paid"}}):
         if await _is_recurring_paid_this_cycle(db, Bill(**bill_doc)):
             recurring_paid += 1
     paid = status_paid + recurring_paid
 
     due_soon: list[Bill] = []
     async for doc in db.bills.find(
-        {"status": "upcoming", "due_date": {"$lte": dashboard_window_date}}
+        {**ACTIVE, "status": "upcoming", "due_date": {"$lte": dashboard_window_date}}
     ).sort("due_date", 1):
         due_soon.append(Bill(**doc))
 
