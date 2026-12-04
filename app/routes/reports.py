@@ -19,7 +19,7 @@ from app.models.report import (
 )
 from app.services import report_service
 from app.services.report_service import RangeKey
-from app.views import templates
+from app.views import query_with, templates
 
 
 def get_today() -> date:
@@ -119,6 +119,104 @@ async def monthly_page(
         },
     )
     remember_range(request, resp, range_key)
+    return resp
+
+
+def parse_category(category: str | None) -> BillCategory | None:
+    """Query value to category: empty means All; anything unknown is a 422."""
+    if not category:
+        return None
+    try:
+        return BillCategory(category)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Invalid category") from None
+
+
+async def _list_context(
+    request: Request,
+    db: AsyncDatabase,
+    today: date,
+    q: str | None,
+    category: str | None,
+    sort: BillSort,
+    archived: bool,
+    bill: str | None,
+    range_key: RangeKey,
+) -> dict[str, Any]:
+    rows = await report_service.get_bill_rows(
+        db,
+        today,
+        q=q or None,
+        category=parse_category(category),
+        sort=sort,
+        include_archived=archived,
+    )
+    return {
+        "rows": rows,
+        "active_count": sum(1 for r in rows if not r.archived),
+        "selected_id": bill,
+        "params": request.query_params,
+        "range_key": range_key,
+    }
+
+
+@web_router.get("/reports/bills", response_class=HTMLResponse)
+async def bills_page(
+    request: Request,
+    bill: str | None = None,
+    q: str | None = None,
+    category: str | None = None,
+    sort: BillSort = "name",
+    archived: bool = False,
+    range_key: RangeKey = Depends(page_range),
+    db: AsyncDatabase = Depends(get_database),
+    today: date = Depends(get_today),
+) -> Response:
+    ctx = await _list_context(request, db, today, q, category, sort, archived, bill, range_key)
+    bill_id = bill or await report_service.default_bill_id(db)
+    detail: BillDetail | None = None
+    if bill_id is not None:
+        start, end = await report_service.get_range(db, range_key, today)
+        detail = await report_service.get_bill_detail(db, bill_id, start, end, today)
+        if detail is None:
+            raise HTTPException(status_code=404, detail="Bill not found")
+    ctx.update(
+        {
+            "selected_id": bill_id,
+            "detail": detail,
+            "detail_json": detail.model_dump(mode="json") if detail else None,
+            "range_labels": RANGE_LABELS,
+            "active_tab": "bills",
+            "categories": [(c.value, category_label(c)) for c in CATEGORY_ORDER],
+            "q": q or "",
+            "category": category or "",
+            "sort": sort,
+            "archived": archived,
+            "oob": False,
+        }
+    )
+    resp = templates.TemplateResponse(request, "reports/bills.html", ctx)
+    remember_range(request, resp, range_key)
+    return resp
+
+
+@web_router.get("/reports/bills/list", response_class=HTMLResponse)
+async def bills_list(
+    request: Request,
+    bill: str | None = None,
+    q: str | None = None,
+    category: str | None = None,
+    sort: BillSort = "name",
+    archived: bool = False,
+    range_key: RangeKey = Depends(page_range),
+    db: AsyncDatabase = Depends(get_database),
+    today: date = Depends(get_today),
+) -> Response:
+    ctx = await _list_context(request, db, today, q, category, sort, archived, bill, range_key)
+    ctx["oob"] = True
+    resp = templates.TemplateResponse(request, "reports/_bill_list.html", ctx)
+    pushed = {k: v for k, v in request.query_params.items() if v != ""}
+    resp.headers["HX-Push-Url"] = "/reports/bills" + query_with(pushed)
     return resp
 
 

@@ -1,0 +1,14 @@
+{% if oob %}<span id="bill-count" hx-swap-oob="true" class="text-xs text-slate-500">{{ active_count }} active</span>{% endif %}
+{% for row in rows %}
+{% set selected = row.id == selected_id %}
+<a href="/reports/bills{{ query_with(params, bill=row.id) }}" data-bill-row title="{{ row.name }}"
+   {% if selected %}aria-current="true"{% endif %}
+   class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-0.5 px-2.5 py-2 rounded-lg no-underline {% if selected %}bg-green-50 ring-1 ring-green-700{% else %}bg-white hover:bg-slate-50{% endif %}">
+  <span class="text-sm font-semibold text-slate-800 truncate">{{ row.name }}</span>
+  <span class="text-[13px] text-slate-800 text-right tabular-nums">{% if row.last_payment_amount is not none %}{{ row.last_payment_amount | currency }}{% else %}—{% endif %}</span>
+  <span class="text-xs text-slate-500">{{ row.category_label }}</span>
+  <span class="text-xs text-slate-600 text-right">{% if row.change_pct is not none %}{{ "%+d" | format(row.change_pct) }}% vs last yr{% else %}—{% endif %}</span>
+</a>
+{% else %}
+<p class="text-sm text-slate-600 text-center py-6">No bills match.</p>
+{% endfor %}

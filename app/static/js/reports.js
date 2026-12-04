@@ -136,6 +136,34 @@ window.reportCharts = window.reportCharts || {};
       };
       return cfg;
     },
+    "bill-line": function (data) {
+      var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      var labels = data.points.map(function (p) {
+        var d = p.date.split("-");
+        return months[Number(d[1]) - 1] + " " + Number(d[2]) + ", " + d[0];
+      });
+      var datasets = [{
+        label: "Paid", data: data.points.map(function (p) { return p.amount; }),
+        borderColor: PAID, backgroundColor: PAID, borderWidth: 2, pointRadius: 8, pointHoverRadius: 9,
+        pointBorderColor: "#fff", pointBorderWidth: 2, tension: 0,
+      }];
+      if (data.average !== null) {
+        datasets.push({
+          label: "Average", data: data.points.map(function () { return data.average; }),
+          borderColor: METHOD, borderWidth: 1.5, borderDash: [4, 4], pointRadius: 0, pointHoverRadius: 0,
+        });
+      }
+      var cfg = {
+        type: "line",
+        data: { labels: labels, datasets: datasets },
+        options: baseOptions(false, dollars),
+      };
+      cfg.options.interaction = { mode: "nearest", intersect: false, axis: "x" };
+      cfg.options.plugins.tooltip.callbacks.label = function (c) {
+        return " " + c.dataset.label + ": " + money(c.parsed.y);
+      };
+      return cfg;
+    },
     "category-bars": function (data) {
       var rows = data.category_totals;
       return bars(true, rows.map(function (r) { return r.name; }),

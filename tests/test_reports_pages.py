@@ -1,9 +1,10 @@
 import json
 import re
+from urllib.parse import parse_qs, urlsplit
 
 from app.database import get_database
 from app.views import query_with
-from tests.report_fixtures import fixed_today, seed_monthly  # noqa: F401
+from tests.report_fixtures import fixed_today, seed_bills, seed_monthly  # noqa: F401
 
 
 def _embedded(html: str, el_id: str) -> dict:
@@ -114,3 +115,97 @@ async def test_monthly_page_empty(client, fixed_today):  # noqa: F811
 
 async def test_monthly_page_invalid_range(client, fixed_today):  # noqa: F811
     assert (await client.get("/reports/monthly?range=3y")).status_code == 422
+
+
+def _row_region(html: str, name: str) -> str:
+    m = re.search(
+        rf'<a [^>]*href="[^"]*"[^>]*data-bill-row[^>]*>(?:(?!</a>).)*?{re.escape(name)}.*?</a>',
+        html,
+        re.S,
+    )
+    assert m, name
+    return m.group(0)
+
+
+async def test_bills_page_default_bill(client, fixed_today):  # noqa: F811
+    await seed_bills(get_database())
+    r = await client.get("/reports/bills")
+    assert r.status_code == 200
+    html = r.text
+    assert _embedded(html, "report-bill")["row"]["name"] == "Netflix"
+    assert "3 active" in html
+    assert 'data-chart="bill-line"' in html
+    for name in ("Electric", "Netflix", "Zoo Insurance"):
+        assert name in html
+    assert "Old Gym" not in html
+    assert 'aria-current="page"' in html
+
+
+async def test_bills_page_detail_and_rows(client, fixed_today):  # noqa: F811
+    ids = await seed_bills(get_database())
+    r = await client.get(f"/reports/bills?bill={ids['Electric']}&range=24m")
+    assert r.status_code == 200
+    html = r.text
+    for needle in (
+        "$115.00",
+        "$130.00",
+        "$100.00",
+        "Card",
+        "Utilities",
+        "Utilities · Monthly · autopay (Card)",
+    ):
+        assert needle in html
+    assert "+30% vs last yr" in _row_region(html, "Electric")
+    assert "—" in _row_region(html, "Zoo Insurance")
+    assert 'aria-current="true"' in _row_region(html, "Electric")
+    assert f"bill={ids['Netflix']}" in _row_region(html, "Netflix")
+    assert "range=24m" in _row_region(html, "Netflix")
+
+
+async def test_bills_page_archived_bill_and_no_payments(client, fixed_today):  # noqa: F811
+    ids = await seed_bills(get_database())
+    assert (await client.get(f"/reports/bills?bill={ids['Old Gym']}")).status_code == 200
+    r = await client.get(f"/reports/bills?bill={ids['Zoo Insurance']}")
+    assert "No payments in this period." in r.text
+    assert 'data-chart="bill-line"' not in r.text
+
+
+async def test_bills_page_unknown_bill_404(client, fixed_today):  # noqa: F811
+    await seed_bills(get_database())
+    assert (await client.get("/reports/bills?bill=nope")).status_code == 404
+    assert (await client.get("/reports/bills?bill=" + "a" * 24)).status_code == 404
+
+
+async def test_bills_page_empty(client, fixed_today):  # noqa: F811
+    r = await client.get("/reports/bills")
+    assert r.status_code == 200
+    assert "No bills yet." in r.text
+
+
+async def test_bills_list_partial(client, fixed_today):  # noqa: F811
+    await seed_bills(get_database())
+    r = await client.get("/reports/bills/list?q=net&sort=recent&range=6m")
+    assert r.status_code == 200
+    assert "<html" not in r.text
+    assert "Netflix" in r.text
+    assert "Electric" not in r.text
+    push = urlsplit(r.headers["hx-push-url"])
+    assert push.path == "/reports/bills"
+    assert parse_qs(push.query) == {"q": ["net"], "sort": ["recent"], "range": ["6m"]}
+
+
+async def test_bills_list_filters(client, fixed_today):  # noqa: F811
+    await seed_bills(get_database())
+    r = await client.get("/reports/bills/list?archived=true")
+    assert "Old Gym" in r.text
+    assert "3 active" in r.text
+    r = await client.get("/reports/bills/list?category=")
+    for name in ("Electric", "Netflix", "Zoo Insurance"):
+        assert name in r.text
+    r = await client.get("/reports/bills/list?category=insurance")
+    assert "Zoo Insurance" in r.text and "Netflix" not in r.text
+    assert (await client.get("/reports/bills/list?category=bogus")).status_code == 422
+    assert (await client.get("/reports/bills/list?sort=bogus")).status_code == 422
+    assert (await client.get("/reports/bills/list?bill=nope")).status_code == 200
+    r = await client.get("/reports/bills/list")
+    assert r.headers["hx-push-url"] == "/reports/bills"
