@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Option B – Overview tab</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#15803d}a:hover{color:#166534}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1120px; font-family: Inter, system-ui, -apple-system, sans-serif; background: #f8fafc">
+<aside style="flex: 1 1 240px; max-width: 240px; background: #1e293b; color: #cbd5e1; display: flex; flex-direction: column">
+<div style="padding: 20px 24px; border-bottom: 1px solid #334155; color: #ffffff; font-weight: 700; font-size: 18px">Bills Tracker</div>
+<nav style="padding: 16px 12px; display: flex; flex-direction: column; gap: 4px"><a href="#" style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 6px; font-size: 14px; font-weight: 500; text-decoration: none; color: #cbd5e1;"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>Dashboard</a><a href="#" style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 6px; font-size: 14px; font-weight: 500; text-decoration: none; color: #cbd5e1;"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>Bills</a><a href="#" style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 6px; font-size: 14px; font-weight: 500; text-decoration: none; color: #cbd5e1;"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2z"></path></svg>Payments</a><a href="#" style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 6px; font-size: 14px; font-weight: 500; text-decoration: none; background: #334155; color: #ffffff;"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>Reports</a></nav>
+</aside>
+<main style="flex: 999 1 560px; min-width: 0; padding: 32px; box-sizing: border-box">
+<div style="max-width: 1120px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div><h1 style="margin: 0; font-size: 24px; font-weight: 700; color: #1e293b">Reports</h1><p style="margin: 4px 0 0; font-size: 14px; color: #475569">Spending trends, projections and payment history <span style="margin-left: 8px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #92400e">Sample data</span></p></div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap" aria-label="Date range"><button type="button" style="font: inherit; font-size: 12px; font-weight: 500; padding: 6px 12px; border-radius: 999px; cursor: pointer; background: #ffffff; color: #475569; border: 1px solid #e2e8f0">6 mo</button><button type="button" style="font: inherit; font-size: 12px; font-weight: 500; padding: 6px 12px; border-radius: 999px; cursor: pointer; background: #1e293b; color: #ffffff; border: 1px solid #1e293b">12 mo</button><button type="button" style="font: inherit; font-size: 12px; font-weight: 500; padding: 6px 12px; border-radius: 999px; cursor: pointer; background: #ffffff; color: #475569; border: 1px solid #e2e8f0">24 mo</button><button type="button" style="font: inherit; font-size: 12px; font-weight: 500; padding: 6px 12px; border-radius: 999px; cursor: pointer; background: #ffffff; color: #475569; border: 1px solid #e2e8f0">All</button></div></div>
+<nav aria-label="Report sections" style="display: flex; gap: 24px; border-bottom: 1px solid #e2e8f0"><a href="#" style="padding: 10px 4px; font-size: 14px; text-decoration: none; color: #15803d; border-bottom: 2px solid #15803d; font-weight: 600">Overview</a><a href="#" style="padding: 10px 4px; font-size: 14px; text-decoration: none; color: #475569; border-bottom: 2px solid transparent; font-weight: 500">Monthly spend</a><a href="#" style="padding: 10px 4px; font-size: 14px; text-decoration: none; color: #475569; border-bottom: 2px solid transparent; font-weight: 500">By bill</a></nav>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px">
+<div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 2px rgba(15,23,42,0.05); padding: 20px"><p style="margin: 0; font-size: 12px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: #475569">Paid this month</p><p style="margin: 4px 0 0; font-size: 30px; font-weight: 700; color: #1e293b">$1,940</p><p style="margin: 4px 0 0; font-size: 13px; color: #475569">Nov 1 – 24 · 9 payments</p></div>
+<div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 2px rgba(15,23,42,0.05); padding: 20px"><p style="margin: 0; font-size: 12px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: #475569">Last month</p><p style="margin: 4px 0 0; font-size: 30px; font-weight: 700; color: #1e293b">$2,140</p><p style="margin: 4px 0 0; font-size: 13px; color: #475569">October total</p></div>
+<div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 2px rgba(15,23,42,0.05); padding: 20px"><p style="margin: 0; font-size: 12px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: #475569">Projected next month</p><p style="margin: 4px 0 0; font-size: 30px; font-weight: 700; color: #15803d">$2,155</p><p style="margin: 4px 0 0; font-size: 13px; color: #475569">From 41 active recurring bills</p></div>
+<div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 2px rgba(15,23,42,0.05); padding: 20px"><p style="margin: 0; font-size: 12px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: #475569">12-month average</p><p style="margin: 4px 0 0; font-size: 30px; font-weight: 700; color: #1e293b">$2,196</p><p style="margin: 4px 0 0; font-size: 13px; color: #475569">per month</p></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 24px">
+<section style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 2px rgba(15,23,42,0.05); padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center"><h2 style="margin: 0; font-size: 16px; font-weight: 600; color: #1e293b">Monthly spend</h2><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 20px; font-size: 13px; color: #475569">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #15803d"></span>Paid</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #dcfce7; border: 1.5px dashed #15803d; box-sizing: border-box"></span>Projected from recurring bills</span>
+<label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #64748b"><input type="checkbox" disabled> Trend line <span style="font-size: 11px; color: #64748b">(later)</span></label></div></div>
+<svg viewBox="0 0 760 250" style="width: 100%; height: auto; display: block" role="img" aria-label="Monthly spend, last 12 months plus 3 projected months">
+<line x1="52" x2="752" y1="216.0" y2="216.0" stroke="#e2e8f0" stroke-width="1"></line>
+<text x="44" y="220.0" text-anchor="end" font-size="11" fill="#64748b">$0</text>
+<line x1="52" x2="752" y1="148.0" y2="148.0" stroke="#e2e8f0" stroke-width="1"></line>
+<text x="44" y="152.0" text-anchor="end" font-size="11" fill="#64748b">$1k</text>
+<line x1="52" x2="752" y1="80.0" y2="80.0" stroke="#e2e8f0" stroke-width="1"></line>
+<text x="44" y="84.0" text-anchor="end" font-size="11" fill="#64748b">$2k</text>
+<line x1="52" x2="752" y1="12.0" y2="12.0" stroke="#e2e8f0" stroke-width="1"></line>
+<text x="44" y="16.0" text-anchor="end" font-size="11" fill="#64748b">$3k</text>
+<path d="M61.3,216 V71.8 Q61.3,67.8 65.3,67.8 H85.3 Q89.3,67.8 89.3,71.8 V216" fill="#15803d"></path>
+<text x="75.3" y="236" text-anchor="middle" font-size="11" fill="#64748b">D</text>
+<path d="M108.0,216 V70.4 Q108.0,66.4 112.0,66.4 H132.0 Q136.0,66.4 136.0,70.4 V216" fill="#15803d"></path>
+<text x="122.0" y="236" text-anchor="middle" font-size="11" fill="#64748b">J</text>
+<path d="M154.7,216 V65.6 Q154.7,61.6 158.7,61.6 H178.7 Q182.7,61.6 182.7,65.6 V216" fill="#15803d"></path>
+<text x="168.7" y="236" text-anchor="middle" font-size="11" fill="#64748b">F</text>
+<path d="M201.3,216 V75.5 Q201.3,71.5 205.3,71.5 H225.3 Q229.3,71.5 229.3,75.5 V216" fill="#15803d"></path>
+<text x="215.3" y="236" text-anchor="middle" font-size="11" fill="#64748b">M</text>
+<path d="M248.0,216 V69.0 Q248.0,65.0 252.0,65.0 H272.0 Q276.0,65.0 276.0,69.0 V216" fill="#15803d"></path>
+<text x="262.0" y="236" text-anchor="middle" font-size="11" fill="#64748b">A</text>
+<path d="M294.7,216 V77.9 Q294.7,73.9 298.7,73.9 H318.7 Q322.7,73.9 322.7,77.9 V216" fill="#15803d"></path>
+<text x="308.7" y="236" text-anchor="middle" font-size="11" fill="#64748b">M</text>
+<path d="M341.3,216 V75.8 Q341.3,71.8 345.3,71.8 H365.3 Q369.3,71.8 369.3,75.8 V216" fill="#15803d"></path>
+<text x="355.3" y="236" text-anchor="middle" font-size="11" fill="#64748b">J</text>
+<path d="M388.0,216 V54.8 Q388.0,50.8 392.0,50.8 H412.0 Q416.0,50.8 416.0,54.8 V216" fill="#15803d"></path>
+<text x="402.0" y="236" text-anchor="middle" font-size="11" fill="#64748b">J</text>
+<path d="M434.7,216 V71.4 Q434.7,67.4 438.7,67.4 H458.7 Q462.7,67.4 462.7,71.4 V216" fill="#15803d"></path>
+<text x="448.7" y="236" text-anchor="middle" font-size="11" fill="#64748b">A</text>
+<path d="M481.3,216 V73.1 Q481.3,69.1 485.3,69.1 H505.3 Q509.3,69.1 509.3,73.1 V216" fill="#15803d"></path>
+<text x="495.3" y="236" text-anchor="middle" font-size="11" fill="#64748b">S</text>
+<path d="M528.0,216 V74.5 Q528.0,70.5 532.0,70.5 H552.0 Q556.0,70.5 556.0,74.5 V216" fill="#15803d"></path>
+<text x="542.0" y="236" text-anchor="middle" font-size="11" fill="#64748b">O</text>
+<path d="M574.7,216 V68.4 Q574.7,64.4 578.7,64.4 H598.7 Q602.7,64.4 602.7,68.4 V216" fill="#15803d"></path>
+<text x="588.7" y="236" text-anchor="middle" font-size="11" fill="#64748b">N</text>
+<path d="M622.3,216 V73.5 Q622.3,70.5 626.3,70.5 H644.3 Q648.3,70.5 648.3,73.5 V216" fill="#dcfce7" stroke="#15803d" stroke-width="1.5" stroke-dasharray="4 3"></path>
+<text x="635.3" y="236" text-anchor="middle" font-size="11" fill="#64748b">D</text>
+<path d="M669.0,216 V47.6 Q669.0,44.6 673.0,44.6 H691.0 Q695.0,44.6 695.0,47.6 V216" fill="#dcfce7" stroke="#15803d" stroke-width="1.5" stroke-dasharray="4 3"></path>
+<text x="682.0" y="236" text-anchor="middle" font-size="11" fill="#64748b">J</text>
+<path d="M715.7,216 V70.1 Q715.7,67.1 719.7,67.1 H737.7 Q741.7,67.1 741.7,70.1 V216" fill="#dcfce7" stroke="#15803d" stroke-width="1.5" stroke-dasharray="4 3"></path>
+<text x="728.7" y="236" text-anchor="middle" font-size="11" fill="#64748b">F</text>
+<text x="75.3" y="249" text-anchor="middle" font-size="10" fill="#64748b">2025</text>
+<text x="122.0" y="249" text-anchor="start" font-size="10" fill="#64748b">2026</text>
+<text x="635.3" y="249" text-anchor="middle" font-size="10" fill="#64748b">2026</text>
+<text x="682.0" y="249" text-anchor="start" font-size="10" fill="#64748b">2027</text>
+<line x1="612.0" x2="612.0" y1="12" y2="216" stroke="#64748b" stroke-width="1" stroke-dasharray="2 3"></line>
+<text x="618.0" y="22" font-size="11" fill="#475569" font-weight="600">Projected</text>
+<text x="402.0" y="42.8" text-anchor="middle" font-size="11" fill="#1e293b" font-weight="600">$2,430</text>
+<text x="682.0" y="35.6" text-anchor="middle" font-size="11" fill="#1e293b" font-weight="600">$2,535</text>
+</svg>
+<p style="margin: 0; font-size: 12px; color: #64748b">Jan projection includes the yearly car insurance renewal. Variable bills use the average of their last 3 payments.</p>
+</section>
+<section style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 2px rgba(15,23,42,0.05); padding: 24px; display: flex; flex-direction: column; gap: 12px"><h2 style="margin: 0; font-size: 16px; font-weight: 600; color: #1e293b">Spend by category</h2><p style="margin: 0; font-size: 12px; color: #64748b">Last 12 months</p><div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 56px; align-items: center; gap: 10px; font-size: 13px"><span style="color: #475569">Rent</span><div style="height: 12px; background: #f1f5f9; border-radius: 4px"><div style="width: 100%; height: 12px; background: #15803d; border-radius: 4px"></div></div><span style="color: #1e293b; text-align: right; font-weight: 600">$14,400</span></div>
+<div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 56px; align-items: center; gap: 10px; font-size: 13px"><span style="color: #475569">Utilities</span><div style="height: 12px; background: #f1f5f9; border-radius: 4px"><div style="width: 29%; height: 12px; background: #15803d; border-radius: 4px"></div></div><span style="color: #1e293b; text-align: right; font-weight: 600">$4,230</span></div>
+<div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 56px; align-items: center; gap: 10px; font-size: 13px"><span style="color: #475569">Loan</span><div style="height: 12px; background: #f1f5f9; border-radius: 4px"><div style="width: 25%; height: 12px; background: #15803d; border-radius: 4px"></div></div><span style="color: #1e293b; text-align: right; font-weight: 600">$3,600</span></div>
+<div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 56px; align-items: center; gap: 10px; font-size: 13px"><span style="color: #475569">Insurance</span><div style="height: 12px; background: #f1f5f9; border-radius: 4px"><div style="width: 13%; height: 12px; background: #15803d; border-radius: 4px"></div></div><span style="color: #1e293b; text-align: right; font-weight: 600">$1,920</span></div>
+<div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 56px; align-items: center; gap: 10px; font-size: 13px"><span style="color: #475569">Subscription</span><div style="height: 12px; background: #f1f5f9; border-radius: 4px"><div style="width: 9%; height: 12px; background: #15803d; border-radius: 4px"></div></div><span style="color: #1e293b; text-align: right; font-weight: 600">$1,285</span></div>
+<div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 56px; align-items: center; gap: 10px; font-size: 13px"><span style="color: #475569">Other</span><div style="height: 12px; background: #f1f5f9; border-radius: 4px"><div style="width: 6%; height: 12px; background: #15803d; border-radius: 4px"></div></div><span style="color: #1e293b; text-align: right; font-weight: 600">$915</span></div></section>
+<section style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 2px rgba(15,23,42,0.05); padding: 24px; display: flex; flex-direction: column; gap: 12px"><h2 style="margin: 0; font-size: 16px; font-weight: 600; color: #1e293b">Weekly totals</h2><svg viewBox="0 0 360 170" style="width: 100%; height: auto; display: block" role="img" aria-label="Weekly payment totals, last 12 weeks">
+<line x1="40" x2="356" y1="146.0" y2="146.0" stroke="#e2e8f0"></line><text x="34" y="150.0" text-anchor="end" font-size="10" fill="#64748b">$0</text>
+<line x1="40" x2="356" y1="78.0" y2="78.0" stroke="#e2e8f0"></line><text x="34" y="82.0" text-anchor="end" font-size="10" fill="#64748b">$400</text>
+<line x1="40" x2="356" y1="10.0" y2="10.0" stroke="#e2e8f0"></line><text x="34" y="14.0" text-anchor="end" font-size="10" fill="#64748b">$800</text>
+<path d="M45.2,146 V80.3 Q45.2,76.3 49.2,76.3 H57.2 Q61.2,76.3 61.2,80.3 V146" fill="#15803d"></path>
+<path d="M71.5,146 V44.6 Q71.5,40.6 75.5,40.6 H83.5 Q87.5,40.6 87.5,44.6 V146" fill="#15803d"></path>
+<path d="M97.8,146 V85.4 Q97.8,81.4 101.8,81.4 H109.8 Q113.8,81.4 113.8,85.4 V146" fill="#15803d"></path>
+<path d="M124.2,146 V58.2 Q124.2,54.2 128.2,54.2 H136.2 Q140.2,54.2 140.2,58.2 V146" fill="#15803d"></path>
+<path d="M150.5,146 V31.0 Q150.5,27.0 154.5,27.0 H162.5 Q166.5,27.0 166.5,31.0 V146" fill="#15803d"></path>
+<path d="M176.8,146 V90.5 Q176.8,86.5 180.8,86.5 H188.8 Q192.8,86.5 192.8,90.5 V146" fill="#15803d"></path>
+<path d="M203.2,146 V68.4 Q203.2,64.4 207.2,64.4 H215.2 Q219.2,64.4 219.2,68.4 V146" fill="#15803d"></path>
+<path d="M229.5,146 V46.3 Q229.5,42.3 233.5,42.3 H241.5 Q245.5,42.3 245.5,46.3 V146" fill="#15803d"></path>
+<path d="M255.8,146 V78.6 Q255.8,74.6 259.8,74.6 H267.8 Q271.8,74.6 271.8,78.6 V146" fill="#15803d"></path>
+<path d="M282.2,146 V49.7 Q282.2,45.7 286.2,45.7 H294.2 Q298.2,45.7 298.2,49.7 V146" fill="#15803d"></path>
+<path d="M308.5,146 V59.9 Q308.5,55.9 312.5,55.9 H320.5 Q324.5,55.9 324.5,59.9 V146" fill="#15803d"></path>
+<path d="M334.8,146 V71.8 Q334.8,67.8 338.8,67.8 H346.8 Q350.8,67.8 350.8,71.8 V146" fill="#15803d"></path>
+<text x="40" y="164" font-size="10" fill="#64748b">12 wks ago</text><text x="356" y="164" text-anchor="end" font-size="10" fill="#64748b">This week</text></svg></section>
+<section style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 2px rgba(15,23,42,0.05); padding: 24px; display: flex; flex-direction: column; gap: 12px"><h2 style="margin: 0; font-size: 16px; font-weight: 600; color: #1e293b">Payment methods</h2><p style="margin: 0; font-size: 12px; color: #64748b">Number of payments, last 12 months</p><div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 56px; align-items: center; gap: 10px; font-size: 13px"><span style="color: #475569">Bank transfer</span><div style="height: 12px; background: #f1f5f9; border-radius: 4px"><div style="width: 100%; height: 12px; background: #15803d; border-radius: 4px"></div></div><span style="color: #1e293b; text-align: right; font-weight: 600">41</span></div>
+<div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 56px; align-items: center; gap: 10px; font-size: 13px"><span style="color: #475569">Card</span><div style="height: 12px; background: #f1f5f9; border-radius: 4px"><div style="width: 68%; height: 12px; background: #15803d; border-radius: 4px"></div></div><span style="color: #1e293b; text-align: right; font-weight: 600">28</span></div>
+<div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 56px; align-items: center; gap: 10px; font-size: 13px"><span style="color: #475569">PayPal/Venmo</span><div style="height: 12px; background: #f1f5f9; border-radius: 4px"><div style="width: 22%; height: 12px; background: #15803d; border-radius: 4px"></div></div><span style="color: #1e293b; text-align: right; font-weight: 600">9</span></div>
+<div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 56px; align-items: center; gap: 10px; font-size: 13px"><span style="color: #475569">Check</span><div style="height: 12px; background: #f1f5f9; border-radius: 4px"><div style="width: 10%; height: 12px; background: #15803d; border-radius: 4px"></div></div><span style="color: #1e293b; text-align: right; font-weight: 600">4</span></div>
+<div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 56px; align-items: center; gap: 10px; font-size: 13px"><span style="color: #475569">Cash</span><div style="height: 12px; background: #f1f5f9; border-radius: 4px"><div style="width: 5%; height: 12px; background: #15803d; border-radius: 4px"></div></div><span style="color: #1e293b; text-align: right; font-weight: 600">2</span></div>
+<div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 56px; align-items: center; gap: 10px; font-size: 13px"><span style="color: #475569">Other</span><div style="height: 12px; background: #f1f5f9; border-radius: 4px"><div style="width: 2%; height: 12px; background: #15803d; border-radius: 4px"></div></div><span style="color: #1e293b; text-align: right; font-weight: 600">1</span></div></section>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1120}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

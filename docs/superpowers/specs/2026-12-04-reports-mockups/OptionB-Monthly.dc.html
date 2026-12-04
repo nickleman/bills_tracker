@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Option B – Monthly spend tab</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#15803d}a:hover{color:#166534}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1600px; font-family: Inter, system-ui, -apple-system, sans-serif; background: #f8fafc">
+<aside style="flex: 1 1 240px; max-width: 240px; background: #1e293b; color: #cbd5e1; display: flex; flex-direction: column">
+<div style="padding: 20px 24px; border-bottom: 1px solid #334155; color: #ffffff; font-weight: 700; font-size: 18px">Bills Tracker</div>
+<nav style="padding: 16px 12px; display: flex; flex-direction: column; gap: 4px"><a href="#" style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 6px; font-size: 14px; font-weight: 500; text-decoration: none; color: #cbd5e1;"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>Dashboard</a><a href="#" style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 6px; font-size: 14px; font-weight: 500; text-decoration: none; color: #cbd5e1;"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>Bills</a><a href="#" style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 6px; font-size: 14px; font-weight: 500; text-decoration: none; color: #cbd5e1;"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2z"></path></svg>Payments</a><a href="#" style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 6px; font-size: 14px; font-weight: 500; text-decoration: none; background: #334155; color: #ffffff;"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>Reports</a></nav>
+</aside>
+<main style="flex: 999 1 560px; min-width: 0; padding: 32px; box-sizing: border-box">
+<div style="max-width: 1120px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div><h1 style="margin: 0; font-size: 24px; font-weight: 700; color: #1e293b">Reports</h1><p style="margin: 4px 0 0; font-size: 14px; color: #475569">Spending trends, projections and payment history <span style="margin-left: 8px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #92400e">Sample data</span></p></div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap" aria-label="Date range"><button type="button" style="font: inherit; font-size: 12px; font-weight: 500; padding: 6px 12px; border-radius: 999px; cursor: pointer; background: #ffffff; color: #475569; border: 1px solid #e2e8f0">6 mo</button><button type="button" style="font: inherit; font-size: 12px; font-weight: 500; padding: 6px 12px; border-radius: 999px; cursor: pointer; background: #1e293b; color: #ffffff; border: 1px solid #1e293b">12 mo</button><button type="button" style="font: inherit; font-size: 12px; font-weight: 500; padding: 6px 12px; border-radius: 999px; cursor: pointer; background: #ffffff; color: #475569; border: 1px solid #e2e8f0">24 mo</button><button type="button" style="font: inherit; font-size: 12px; font-weight: 500; padding: 6px 12px; border-radius: 999px; cursor: pointer; background: #ffffff; color: #475569; border: 1px solid #e2e8f0">All</button></div></div>
+<nav aria-label="Report sections" style="display: flex; gap: 24px; border-bottom: 1px solid #e2e8f0"><a href="#" style="padding: 10px 4px; font-size: 14px; text-decoration: none; color: #475569; border-bottom: 2px solid transparent; font-weight: 500">Overview</a><a href="#" style="padding: 10px 4px; font-size: 14px; text-decoration: none; color: #15803d; border-bottom: 2px solid #15803d; font-weight: 600">Monthly spend</a><a href="#" style="padding: 10px 4px; font-size: 14px; text-decoration: none; color: #475569; border-bottom: 2px solid transparent; font-weight: 500">By bill</a></nav>
+<section style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 2px rgba(15,23,42,0.05); padding: 24px; display: flex; flex-direction: column; gap: 16px"><div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center"><h2 style="margin: 0; font-size: 16px; font-weight: 600; color: #1e293b">Total monthly spend</h2><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 20px; font-size: 13px; color: #475569">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #15803d"></span>Paid</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #dcfce7; border: 1.5px dashed #15803d; box-sizing: border-box"></span>Projected from recurring bills</span>
+<label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #64748b"><input type="checkbox" disabled> Trend line <span style="font-size: 11px; color: #64748b">(later)</span></label></div></div><svg viewBox="0 0 760 250" style="width: 100%; height: auto; display: block" role="img" aria-label="Monthly spend, last 12 months plus 3 projected months">
+<line x1="52" x2="752" y1="216.0" y2="216.0" stroke="#e2e8f0" stroke-width="1"></line>
+<text x="44" y="220.0" text-anchor="end" font-size="11" fill="#64748b">$0</text>
+<line x1="52" x2="752" y1="148.0" y2="148.0" stroke="#e2e8f0" stroke-width="1"></line>
+<text x="44" y="152.0" text-anchor="end" font-size="11" fill="#64748b">$1k</text>
+<line x1="52" x2="752" y1="80.0" y2="80.0" stroke="#e2e8f0" stroke-width="1"></line>
+<text x="44" y="84.0" text-anchor="end" font-size="11" fill="#64748b">$2k</text>
+<line x1="52" x2="752" y1="12.0" y2="12.0" stroke="#e2e8f0" stroke-width="1"></line>
+<text x="44" y="16.0" text-anchor="end" font-size="11" fill="#64748b">$3k</text>
+<path d="M61.3,216 V71.8 Q61.3,67.8 65.3,67.8 H85.3 Q89.3,67.8 89.3,71.8 V216" fill="#15803d"></path>
+<text x="75.3" y="236" text-anchor="middle" font-size="11" fill="#64748b">D</text>
+<path d="M108.0,216 V70.4 Q108.0,66.4 112.0,66.4 H132.0 Q136.0,66.4 136.0,70.4 V216" fill="#15803d"></path>
+<text x="122.0" y="236" text-anchor="middle" font-size="11" fill="#64748b">J</text>
+<path d="M154.7,216 V65.6 Q154.7,61.6 158.7,61.6 H178.7 Q182.7,61.6 182.7,65.6 V216" fill="#15803d"></path>
+<text x="168.7" y="236" text-anchor="middle" font-size="11" fill="#64748b">F</text>
+<path d="M201.3,216 V75.5 Q201.3,71.5 205.3,71.5 H225.3 Q229.3,71.5 229.3,75.5 V216" fill="#15803d"></path>
+<text x="215.3" y="236" text-anchor="middle" font-size="11" fill="#64748b">M</text>
+<path d="M248.0,216 V69.0 Q248.0,65.0 252.0,65.0 H272.0 Q276.0,65.0 276.0,69.0 V216" fill="#15803d"></path>
+<text x="262.0" y="236" text-anchor="middle" font-size="11" fill="#64748b">A</text>
+<path d="M294.7,216 V77.9 Q294.7,73.9 298.7,73.9 H318.7 Q322.7,73.9 322.7,77.9 V216" fill="#15803d"></path>
+<text x="308.7" y="236" text-anchor="middle" font-size="11" fill="#64748b">M</text>
+<path d="M341.3,216 V75.8 Q341.3,71.8 345.3,71.8 H365.3 Q369.3,71.8 369.3,75.8 V216" fill="#15803d"></path>
+<text x="355.3" y="236" text-anchor="middle" font-size="11" fill="#64748b">J</text>
+<path d="M388.0,216 V54.8 Q388.0,50.8 392.0,50.8 H412.0 Q416.0,50.8 416.0,54.8 V216" fill="#15803d"></path>
+<text x="402.0" y="236" text-anchor="middle" font-size="11" fill="#64748b">J</text>
+<path d="M434.7,216 V71.4 Q434.7,67.4 438.7,67.4 H458.7 Q462.7,67.4 462.7,71.4 V216" fill="#15803d"></path>
+<text x="448.7" y="236" text-anchor="middle" font-size="11" fill="#64748b">A</text>
+<path d="M481.3,216 V73.1 Q481.3,69.1 485.3,69.1 H505.3 Q509.3,69.1 509.3,73.1 V216" fill="#15803d"></path>
+<text x="495.3" y="236" text-anchor="middle" font-size="11" fill="#64748b">S</text>
+<path d="M528.0,216 V74.5 Q528.0,70.5 532.0,70.5 H552.0 Q556.0,70.5 556.0,74.5 V216" fill="#15803d"></path>
+<text x="542.0" y="236" text-anchor="middle" font-size="11" fill="#64748b">O</text>
+<path d="M574.7,216 V68.4 Q574.7,64.4 578.7,64.4 H598.7 Q602.7,64.4 602.7,68.4 V216" fill="#15803d"></path>
+<text x="588.7" y="236" text-anchor="middle" font-size="11" fill="#64748b">N</text>
+<path d="M622.3,216 V73.5 Q622.3,70.5 626.3,70.5 H644.3 Q648.3,70.5 648.3,73.5 V216" fill="#dcfce7" stroke="#15803d" stroke-width="1.5" stroke-dasharray="4 3"></path>
+<text x="635.3" y="236" text-anchor="middle" font-size="11" fill="#64748b">D</text>
+<path d="M669.0,216 V47.6 Q669.0,44.6 673.0,44.6 H691.0 Q695.0,44.6 695.0,47.6 V216" fill="#dcfce7" stroke="#15803d" stroke-width="1.5" stroke-dasharray="4 3"></path>
+<text x="682.0" y="236" text-anchor="middle" font-size="11" fill="#64748b">J</text>
+<path d="M715.7,216 V70.1 Q715.7,67.1 719.7,67.1 H737.7 Q741.7,67.1 741.7,70.1 V216" fill="#dcfce7" stroke="#15803d" stroke-width="1.5" stroke-dasharray="4 3"></path>
+<text x="728.7" y="236" text-anchor="middle" font-size="11" fill="#64748b">F</text>
+<text x="75.3" y="249" text-anchor="middle" font-size="10" fill="#64748b">2025</text>
+<text x="122.0" y="249" text-anchor="start" font-size="10" fill="#64748b">2026</text>
+<text x="635.3" y="249" text-anchor="middle" font-size="10" fill="#64748b">2026</text>
+<text x="682.0" y="249" text-anchor="start" font-size="10" fill="#64748b">2027</text>
+<line x1="612.0" x2="612.0" y1="12" y2="216" stroke="#64748b" stroke-width="1" stroke-dasharray="2 3"></line>
+<text x="618.0" y="22" font-size="11" fill="#475569" font-weight="600">Projected</text>
+<text x="402.0" y="42.8" text-anchor="middle" font-size="11" fill="#1e293b" font-weight="600">$2,430</text>
+<text x="682.0" y="35.6" text-anchor="middle" font-size="11" fill="#1e293b" font-weight="600">$2,535</text>
+</svg><p style="margin: 0; font-size: 12px; color: #64748b">Projection: each active recurring bill on its schedule; variable bills use the average of their last 3 payments. Jan includes the car insurance renewal.</p></section>
+<section style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 2px rgba(15,23,42,0.05); padding: 24px; display: flex; flex-direction: column; gap: 16px"><div style="display: flex; flex-direction: column; gap: 12px"><h2 style="margin: 0; font-size: 16px; font-weight: 600; color: #1e293b">Monthly spend by category</h2><div style="display: flex; flex-wrap: wrap; gap: 8px" aria-label="Categories shown"><label style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #475569; padding: 4px 10px 4px 6px; border: 1px solid #e2e8f0; border-radius: 999px; background: #ffffff"><input type="checkbox" checked style="accent-color: #15803d"><span style="width: 10px; height: 10px; border-radius: 3px; background: #008a17"></span>Other</label><label style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #475569; padding: 4px 10px 4px 6px; border: 1px solid #e2e8f0; border-radius: 999px; background: #ffffff"><input type="checkbox" checked style="accent-color: #15803d"><span style="width: 10px; height: 10px; border-radius: 3px; background: #ee7fac"></span>Subscription</label><label style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #475569; padding: 4px 10px 4px 6px; border: 1px solid #e2e8f0; border-radius: 999px; background: #ffffff"><input type="checkbox" checked style="accent-color: #15803d"><span style="width: 10px; height: 10px; border-radius: 3px; background: #00b894"></span>Insurance</label><label style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #475569; padding: 4px 10px 4px 6px; border: 1px solid #e2e8f0; border-radius: 999px; background: #ffffff"><input type="checkbox" checked style="accent-color: #15803d"><span style="width: 10px; height: 10px; border-radius: 3px; background: #f47230"></span>Utilities</label><label style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #475569; padding: 4px 10px 4px 6px; border: 1px solid #e2e8f0; border-radius: 999px; background: #ffffff"><input type="checkbox" checked style="accent-color: #15803d"><span style="width: 10px; height: 10px; border-radius: 3px; background: #f2a600"></span>Loan</label><label style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #475569; padding: 4px 10px 4px 6px; border: 1px solid #e2e8f0; border-radius: 999px; background: #ffffff"><input type="checkbox" checked style="accent-color: #15803d"><span style="width: 10px; height: 10px; border-radius: 3px; background: #257de0"></span>Rent</label></div></div><svg viewBox="0 0 760 280" style="width: 100%; height: auto; display: block" role="img" aria-label="Monthly spend by category, stacked, last 12 months plus 3 projected">
+<line x1="52" x2="752" y1="246.0" y2="246.0" stroke="#e2e8f0"></line><text x="44" y="250.0" text-anchor="end" font-size="11" fill="#64748b">$0</text>
+<line x1="52" x2="752" y1="168.0" y2="168.0" stroke="#e2e8f0"></line><text x="44" y="172.0" text-anchor="end" font-size="11" fill="#64748b">$1k</text>
+<line x1="52" x2="752" y1="90.0" y2="90.0" stroke="#e2e8f0"></line><text x="44" y="94.0" text-anchor="end" font-size="11" fill="#64748b">$2k</text>
+<line x1="52" x2="752" y1="12.0" y2="12.0" stroke="#e2e8f0"></line><text x="44" y="16.0" text-anchor="end" font-size="11" fill="#64748b">$3k</text>
+<rect x="60.3" y="153.4" width="30" height="92.6" fill="#257de0"></rect>
+<rect x="60.3" y="130.0" width="30" height="21.4" fill="#f2a600"></rect>
+<rect x="60.3" y="100.4" width="30" height="27.6" fill="#f47230"></rect>
+<rect x="60.3" y="87.9" width="30" height="10.5" fill="#00b894"></rect>
+<rect x="60.3" y="80.1" width="30" height="5.8" fill="#ee7fac"></rect>
+<path d="M60.3,78.1 V80.0 Q60.3,76.0 64.3,76.0 H86.3 Q90.3,76.0 90.3,80.0 V78.1 Z" fill="#008a17"></path>
+<text x="75.3" y="266" text-anchor="middle" font-size="11" fill="#64748b">D</text>
+<rect x="107.0" y="153.4" width="30" height="92.6" fill="#257de0"></rect>
+<rect x="107.0" y="130.0" width="30" height="21.4" fill="#f2a600"></rect>
+<rect x="107.0" y="98.0" width="30" height="30.0" fill="#f47230"></rect>
+<rect x="107.0" y="85.5" width="30" height="10.5" fill="#00b894"></rect>
+<rect x="107.0" y="77.7" width="30" height="5.8" fill="#ee7fac"></rect>
+<path d="M107.0,75.7 V78.4 Q107.0,74.4 111.0,74.4 H133.0 Q137.0,74.4 137.0,78.4 V75.7 Z" fill="#008a17"></path>
+<text x="122.0" y="266" text-anchor="middle" font-size="11" fill="#64748b">J</text>
+<rect x="153.7" y="153.4" width="30" height="92.6" fill="#257de0"></rect>
+<rect x="153.7" y="130.0" width="30" height="21.4" fill="#f2a600"></rect>
+<rect x="153.7" y="97.2" width="30" height="30.8" fill="#f47230"></rect>
+<rect x="153.7" y="84.8" width="30" height="10.5" fill="#00b894"></rect>
+<rect x="153.7" y="76.6" width="30" height="6.2" fill="#ee7fac"></rect>
+<path d="M153.7,74.6 V72.9 Q153.7,68.9 157.7,68.9 H179.7 Q183.7,68.9 183.7,72.9 V74.6 Z" fill="#008a17"></path>
+<text x="168.7" y="266" text-anchor="middle" font-size="11" fill="#64748b">F</text>
+<rect x="200.3" y="153.4" width="30" height="92.6" fill="#257de0"></rect>
+<rect x="200.3" y="130.0" width="30" height="21.4" fill="#f2a600"></rect>
+<rect x="200.3" y="101.9" width="30" height="26.1" fill="#f47230"></rect>
+<rect x="200.3" y="89.4" width="30" height="10.5" fill="#00b894"></rect>
+<path d="M200.3,87.4 V84.2 Q200.3,80.2 204.3,80.2 H226.3 Q230.3,80.2 230.3,84.2 V87.4 Z" fill="#ee7fac"></path>
+<text x="215.3" y="266" text-anchor="middle" font-size="11" fill="#64748b">M</text>
+<rect x="247.0" y="153.4" width="30" height="92.6" fill="#257de0"></rect>
+<rect x="247.0" y="130.0" width="30" height="21.4" fill="#f2a600"></rect>
+<rect x="247.0" y="104.3" width="30" height="23.7" fill="#f47230"></rect>
+<rect x="247.0" y="91.8" width="30" height="10.5" fill="#00b894"></rect>
+<rect x="247.0" y="83.6" width="30" height="6.2" fill="#ee7fac"></rect>
+<path d="M247.0,81.6 V76.8 Q247.0,72.8 251.0,72.8 H273.0 Q277.0,72.8 277.0,76.8 V81.6 Z" fill="#008a17"></path>
+<text x="262.0" y="266" text-anchor="middle" font-size="11" fill="#64748b">A</text>
+<rect x="293.7" y="153.4" width="30" height="92.6" fill="#257de0"></rect>
+<rect x="293.7" y="130.0" width="30" height="21.4" fill="#f2a600"></rect>
+<rect x="293.7" y="106.6" width="30" height="21.4" fill="#f47230"></rect>
+<rect x="293.7" y="94.1" width="30" height="10.5" fill="#00b894"></rect>
+<rect x="293.7" y="85.9" width="30" height="6.2" fill="#ee7fac"></rect>
+<path d="M293.7,83.9 V87.0 Q293.7,83.0 297.7,83.0 H319.7 Q323.7,83.0 323.7,87.0 V83.9 Z" fill="#008a17"></path>
+<text x="308.7" y="266" text-anchor="middle" font-size="11" fill="#64748b">M</text>
+<rect x="340.3" y="153.4" width="30" height="92.6" fill="#257de0"></rect>
+<rect x="340.3" y="130.0" width="30" height="21.4" fill="#f2a600"></rect>
+<rect x="340.3" y="105.8" width="30" height="22.2" fill="#f47230"></rect>
+<rect x="340.3" y="93.3" width="30" height="10.5" fill="#00b894"></rect>
+<rect x="340.3" y="84.8" width="30" height="6.6" fill="#ee7fac"></rect>
+<path d="M340.3,82.8 V84.6 Q340.3,80.6 344.3,80.6 H366.3 Q370.3,80.6 370.3,84.6 V82.8 Z" fill="#008a17"></path>
+<text x="355.3" y="266" text-anchor="middle" font-size="11" fill="#64748b">J</text>
+<rect x="387.0" y="153.4" width="30" height="92.6" fill="#257de0"></rect>
+<rect x="387.0" y="130.0" width="30" height="21.4" fill="#f2a600"></rect>
+<rect x="387.0" y="102.7" width="30" height="25.3" fill="#f47230"></rect>
+<rect x="387.0" y="90.2" width="30" height="10.5" fill="#00b894"></rect>
+<rect x="387.0" y="81.6" width="30" height="6.6" fill="#ee7fac"></rect>
+<path d="M387.0,79.6 V60.5 Q387.0,56.5 391.0,56.5 H413.0 Q417.0,56.5 417.0,60.5 V79.6 Z" fill="#008a17"></path>
+<text x="402.0" y="266" text-anchor="middle" font-size="11" fill="#64748b">J</text>
+<rect x="433.7" y="153.4" width="30" height="92.6" fill="#257de0"></rect>
+<rect x="433.7" y="130.0" width="30" height="21.4" fill="#f2a600"></rect>
+<rect x="433.7" y="101.1" width="30" height="26.9" fill="#f47230"></rect>
+<rect x="433.7" y="88.7" width="30" height="10.5" fill="#00b894"></rect>
+<rect x="433.7" y="80.1" width="30" height="6.6" fill="#ee7fac"></rect>
+<path d="M433.7,78.1 V79.6 Q433.7,75.6 437.7,75.6 H459.7 Q463.7,75.6 463.7,79.6 V78.1 Z" fill="#008a17"></path>
+<text x="448.7" y="266" text-anchor="middle" font-size="11" fill="#64748b">A</text>
+<rect x="480.3" y="153.4" width="30" height="92.6" fill="#257de0"></rect>
+<rect x="480.3" y="130.0" width="30" height="21.4" fill="#f2a600"></rect>
+<rect x="480.3" y="104.3" width="30" height="23.7" fill="#f47230"></rect>
+<rect x="480.3" y="91.8" width="30" height="10.5" fill="#00b894"></rect>
+<rect x="480.3" y="83.2" width="30" height="6.6" fill="#ee7fac"></rect>
+<path d="M480.3,81.2 V81.5 Q480.3,77.5 484.3,77.5 H506.3 Q510.3,77.5 510.3,81.5 V81.2 Z" fill="#008a17"></path>
+<text x="495.3" y="266" text-anchor="middle" font-size="11" fill="#64748b">S</text>
+<rect x="527.0" y="153.4" width="30" height="92.6" fill="#257de0"></rect>
+<rect x="527.0" y="130.0" width="30" height="21.4" fill="#f2a600"></rect>
+<rect x="527.0" y="105.0" width="30" height="23.0" fill="#f47230"></rect>
+<rect x="527.0" y="92.6" width="30" height="10.5" fill="#00b894"></rect>
+<rect x="527.0" y="84.0" width="30" height="6.6" fill="#ee7fac"></rect>
+<path d="M527.0,82.0 V83.1 Q527.0,79.1 531.0,79.1 H553.0 Q557.0,79.1 557.0,83.1 V82.0 Z" fill="#008a17"></path>
+<text x="542.0" y="266" text-anchor="middle" font-size="11" fill="#64748b">O</text>
+<rect x="573.7" y="153.4" width="30" height="92.6" fill="#257de0"></rect>
+<rect x="573.7" y="130.0" width="30" height="21.4" fill="#f2a600"></rect>
+<rect x="573.7" y="102.7" width="30" height="25.3" fill="#f47230"></rect>
+<rect x="573.7" y="90.2" width="30" height="10.5" fill="#00b894"></rect>
+<rect x="573.7" y="81.2" width="30" height="7.0" fill="#ee7fac"></rect>
+<path d="M573.7,79.2 V76.1 Q573.7,72.1 577.7,72.1 H599.7 Q603.7,72.1 603.7,76.1 V79.2 Z" fill="#008a17"></path>
+<text x="588.7" y="266" text-anchor="middle" font-size="11" fill="#64748b">N</text>
+<rect x="620.3" y="153.4" width="30" height="92.6" fill="#257de0" fill-opacity="0.45"></rect>
+<rect x="620.3" y="130.0" width="30" height="21.4" fill="#f2a600" fill-opacity="0.45"></rect>
+<rect x="620.3" y="101.9" width="30" height="26.1" fill="#f47230" fill-opacity="0.45"></rect>
+<rect x="620.3" y="89.4" width="30" height="10.5" fill="#00b894" fill-opacity="0.45"></rect>
+<rect x="620.3" y="80.5" width="30" height="7.0" fill="#ee7fac" fill-opacity="0.45"></rect>
+<path d="M620.3,78.5 V81.9 Q620.3,77.9 624.3,77.9 H646.3 Q650.3,77.9 650.3,81.9 V78.5 Z" fill="#008a17" fill-opacity="0.45"></path>
+<rect x="618.8" y="76.4" width="33" height="169.6" rx="5" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="4 3"></rect>
+<text x="635.3" y="266" text-anchor="middle" font-size="11" fill="#64748b">D</text>
+<rect x="667.0" y="153.4" width="30" height="92.6" fill="#257de0" fill-opacity="0.45"></rect>
+<rect x="667.0" y="130.0" width="30" height="21.4" fill="#f2a600" fill-opacity="0.45"></rect>
+<rect x="667.0" y="98.8" width="30" height="29.2" fill="#f47230" fill-opacity="0.45"></rect>
+<rect x="667.0" y="59.8" width="30" height="37.0" fill="#00b894" fill-opacity="0.45"></rect>
+<rect x="667.0" y="50.8" width="30" height="7.0" fill="#ee7fac" fill-opacity="0.45"></rect>
+<path d="M667.0,48.8 V52.3 Q667.0,48.3 671.0,48.3 H693.0 Q697.0,48.3 697.0,52.3 V48.8 Z" fill="#008a17" fill-opacity="0.45"></path>
+<rect x="665.5" y="46.8" width="33" height="199.2" rx="5" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="4 3"></rect>
+<text x="682.0" y="266" text-anchor="middle" font-size="11" fill="#64748b">J</text>
+<rect x="713.7" y="153.4" width="30" height="92.6" fill="#257de0" fill-opacity="0.45"></rect>
+<rect x="713.7" y="130.0" width="30" height="21.4" fill="#f2a600" fill-opacity="0.45"></rect>
+<rect x="713.7" y="98.0" width="30" height="30.0" fill="#f47230" fill-opacity="0.45"></rect>
+<rect x="713.7" y="85.5" width="30" height="10.5" fill="#00b894" fill-opacity="0.45"></rect>
+<rect x="713.7" y="76.6" width="30" height="7.0" fill="#ee7fac" fill-opacity="0.45"></rect>
+<path d="M713.7,74.6 V78.0 Q713.7,74.0 717.7,74.0 H739.7 Q743.7,74.0 743.7,78.0 V74.6 Z" fill="#008a17" fill-opacity="0.45"></path>
+<rect x="712.2" y="72.5" width="33" height="173.5" rx="5" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="4 3"></rect>
+<text x="728.7" y="266" text-anchor="middle" font-size="11" fill="#64748b">F</text>
+<line x1="612.0" x2="612.0" y1="12" y2="246" stroke="#64748b" stroke-dasharray="2 3"></line><text x="618.0" y="22" font-size="11" fill="#475569" font-weight="600">Projected</text>
+<text x="75.3" y="279" text-anchor="middle" font-size="10" fill="#64748b">2025</text><text x="122.0" y="279" font-size="10" fill="#64748b">2026</text><text x="682.0" y="279" font-size="10" fill="#64748b">2027</text>
+</svg><p style="margin: 0; font-size: 12px; color: #64748b">Lighter segments inside a dashed outline are projected. Untick a category to hide it, e.g. take Rent out to see the smaller bills.</p><div style="overflow-x: auto"><table style="width: 100%; border-collapse: collapse; font-size: 14px; color: #1e293b"><thead><tr><th style="padding: 8px 12px; font-size: 12px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.04em; text-align: left">Category</th><th style="padding: 8px 12px; font-size: 12px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.04em; text-align: right">November</th><th style="padding: 8px 12px; font-size: 12px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.04em; text-align: right">Monthly avg</th><th style="padding: 8px 12px; font-size: 12px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.04em; text-align: right">12-mo total</th><th style="padding: 8px 12px; font-size: 12px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.04em; text-align: right">Dec (projected)</th></tr></thead><tbody><tr><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9"><span style="display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #008a17; margin-right: 8px"></span>Other</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right">$105</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right">$76</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right">$915</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right; color: #15803d; font-weight: 600">$20</td></tr><tr><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9"><span style="display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #ee7fac; margin-right: 8px"></span>Subscription</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right">$115</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right">$107</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right">$1,285</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right; color: #15803d; font-weight: 600">$115</td></tr><tr><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9"><span style="display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #00b894; margin-right: 8px"></span>Insurance</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right">$160</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right">$160</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right">$1,920</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right; color: #15803d; font-weight: 600">$160</td></tr><tr><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9"><span style="display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #f47230; margin-right: 8px"></span>Utilities</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right">$350</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right">$352</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right">$4,230</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right; color: #15803d; font-weight: 600">$360</td></tr><tr><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9"><span style="display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #f2a600; margin-right: 8px"></span>Loan</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right">$300</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right">$300</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right">$3,600</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right; color: #15803d; font-weight: 600">$300</td></tr><tr><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9"><span style="display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #257de0; margin-right: 8px"></span>Rent</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right">$1,200</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right">$1,200</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right">$14,400</td><td style="padding: 8px 12px; border-top: 1px solid #f1f5f9; text-align: right; color: #15803d; font-weight: 600">$1,200</td></tr></tbody></table></div></section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1600}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
