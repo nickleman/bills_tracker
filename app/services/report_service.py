@@ -4,6 +4,8 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import Any, Literal
 
+from bson import ObjectId
+from bson.errors import InvalidId
 from dateutil.relativedelta import relativedelta
 from pymongo.asynchronous.database import AsyncDatabase
 
@@ -12,11 +14,16 @@ from app.models.payment import PaymentMethod
 from app.models.report import (
     CATEGORY_COLORS,
     CATEGORY_ORDER,
+    BillDetail,
+    BillRow,
+    BillSort,
     CategoryRow,
     MonthlyReport,
     MonthPoint,
     NamedAmount,
     NamedCount,
+    PaymentPoint,
+    RecentPayment,
     SummaryReport,
     WeekPoint,
     category_label,
@@ -258,3 +265,133 @@ async def get_summary_report(
         ],
         has_payments=monthly.has_payments,
     )
+
+
+# --- per-bill rows & detail -------------------------------------------------
+
+
+async def _payments_by_bill(db: AsyncDatabase) -> dict[str, list[dict[str, Any]]]:
+    """All payments grouped by bill id, newest first."""
+    grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    async for p in db.payments.find({}).sort("paid_date", -1):
+        grouped[str(p["bill_id"])].append(p)
+    return grouped
+
+
+def _make_row(bill_id: str, bill: Bill, payments: list[dict[str, Any]], today: date) -> BillRow:
+    one_ago = today - relativedelta(years=1)
+    two_ago = today - relativedelta(years=2)
+    trailing = prior = 0.0
+    for p in payments:
+        d = p["paid_date"].date()
+        if one_ago < d <= today:
+            trailing += p["amount_paid"]
+        elif two_ago < d <= one_ago:
+            prior += p["amount_paid"]
+    last = payments[0] if payments else None
+    category = BillCategory(bill.category)
+    return BillRow(
+        id=bill_id,
+        name=bill.name,
+        category=category,
+        category_label=category_label(category),
+        archived=bill.archived_at is not None,
+        last_payment_amount=last["amount_paid"] if last else None,
+        last_payment_date=last["paid_date"].date() if last else None,
+        trailing_12=round(trailing, 2),
+        prior_12=round(prior, 2),
+        change_pct=change_pct(trailing, prior),
+    )
+
+
+async def get_bill_rows(
+    db: AsyncDatabase,
+    today: date,
+    q: str | None = None,
+    category: BillCategory | None = None,
+    sort: BillSort = "name",
+    include_archived: bool = False,
+) -> list[BillRow]:
+    bills = await _load_bills(db)
+    grouped = await _payments_by_bill(db)
+    needle = q.lower() if q else None
+    rows: list[BillRow] = []
+    for bid, bill in bills.items():
+        if bill.archived_at is not None and not include_archived:
+            continue
+        if needle and needle not in bill.name.lower():
+            continue
+        if category is not None and BillCategory(bill.category) != category:
+            continue
+        rows.append(_make_row(bid, bill, grouped.get(bid, []), today))
+
+    rows.sort(key=lambda r: r.name.lower())
+    if sort == "change":
+        rows.sort(key=lambda r: (r.change_pct is None, -abs(r.change_pct or 0)))
+    elif sort == "spend":
+        rows.sort(key=lambda r: -r.trailing_12)
+    elif sort == "recent":
+        rows.sort(key=lambda r: (r.last_payment_date is None, _neg_ordinal(r.last_payment_date)))
+    return rows
+
+
+def _neg_ordinal(d: date | None) -> int:
+    return -d.toordinal() if d else 0
+
+
+async def get_bill_detail(
+    db: AsyncDatabase, bill_id: str, start: date, end: date, today: date
+) -> BillDetail | None:
+    try:
+        oid = ObjectId(bill_id)
+    except (InvalidId, TypeError):
+        return None
+    doc = await db.bills.find_one({"_id": oid})
+    if doc is None:
+        return None
+    bill = Bill(**doc)
+    payments = [p async for p in db.payments.find({"bill_id": bill_id}).sort("paid_date", -1)]
+    row = _make_row(bill_id, bill, payments, today)
+
+    lo = datetime.combine(start, time.min)
+    hi = datetime.combine(end + timedelta(days=1), time.min)
+    points = sorted(
+        (
+            PaymentPoint(date=p["paid_date"].date(), amount=p["amount_paid"])
+            for p in payments
+            if lo <= p["paid_date"] < hi
+        ),
+        key=lambda pt: pt.date,
+    )
+    # min/max return the first extreme in iteration order (oldest first), so ties pick earliest.
+    highest = max(points, key=lambda pt: pt.amount) if points else None
+    lowest = min(points, key=lambda pt: pt.amount) if points else None
+    average = round(sum(pt.amount for pt in points) / len(points), 2) if points else None
+    return BillDetail(
+        row=row,
+        frequency=BillFrequency(bill.frequency).value.title() if bill.frequency else None,
+        autopay=bill.autopay,
+        autopay_method=PaymentMethod(bill.autopay_method).label if bill.autopay_method else None,
+        average=average,
+        highest=highest,
+        lowest=lowest,
+        count=len(points),
+        points=points,
+        recent=[
+            RecentPayment(
+                date=p["paid_date"].date(),
+                amount=p["amount_paid"],
+                method=PaymentMethod(p["payment_method"]).label,
+            )
+            for p in payments[:5]
+        ],
+    )
+
+
+async def default_bill_id(db: AsyncDatabase) -> str | None:
+    active_ids = {str(d["_id"]) async for d in db.bills.find(ACTIVE, {"_id": 1})}
+    async for p in db.payments.find({}).sort("paid_date", -1):
+        if str(p["bill_id"]) in active_ids:
+            return str(p["bill_id"])
+    first = await db.bills.find_one(ACTIVE, sort=[("name", 1)], collation={"locale": "en"})
+    return str(first["_id"]) if first else None

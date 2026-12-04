@@ -77,3 +77,20 @@ async def seed_monthly(db: AsyncDatabase) -> dict[str, str]:
     )
     await make_payment(db, old, datetime(2026, 9, 5), 300, "check")
     return {"Electric": electric, "Rent": rent, "Old insurance": old}
+
+
+async def seed_bills(db: AsyncDatabase) -> dict[str, str]:
+    electric = await make_bill(
+        db, name="Electric", category="utilities", recurring=True, frequency="monthly",
+        autopay=True, autopay_method="card",
+    )  # fmt: skip
+    await make_payment(db, electric, datetime(2025, 6, 10), 100)
+    await make_payment(db, electric, datetime(2026, 6, 10), 130)
+    netflix = await make_bill(db, name="Netflix", category="subscription")
+    await make_payment(db, netflix, datetime(2026, 11, 1), 50)
+    zoo = await make_bill(db, name="Zoo Insurance", category="insurance")
+    gym = await make_bill(
+        db, name="Old Gym", category="subscription", archived_at=datetime(2026, 12, 3)
+    )
+    await make_payment(db, gym, datetime(2026, 12, 2), 200)
+    return {"Electric": electric, "Netflix": netflix, "Zoo Insurance": zoo, "Old Gym": gym}

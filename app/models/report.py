@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -82,3 +83,43 @@ class SummaryReport(BaseModel):
     weekly: list[WeekPoint]
     methods: list[NamedCount]
     has_payments: bool
+
+
+BillSort = Literal["name", "change", "spend", "recent"]
+
+
+class BillRow(BaseModel):
+    id: str
+    name: str
+    category: BillCategory
+    category_label: str
+    archived: bool
+    last_payment_amount: float | None
+    last_payment_date: date | None
+    trailing_12: float
+    prior_12: float
+    change_pct: int | None
+
+
+class PaymentPoint(BaseModel):
+    date: date
+    amount: float
+
+
+class RecentPayment(BaseModel):
+    date: date
+    amount: float
+    method: str
+
+
+class BillDetail(BaseModel):
+    row: BillRow
+    frequency: str | None
+    autopay: bool
+    autopay_method: str | None
+    average: float | None
+    highest: PaymentPoint | None
+    lowest: PaymentPoint | None
+    count: int
+    points: list[PaymentPoint]
+    recent: list[RecentPayment]
