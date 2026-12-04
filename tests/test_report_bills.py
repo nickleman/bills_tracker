@@ -141,3 +141,12 @@ async def test_detail_highest_lowest_ties_pick_earliest(client):
     assert d is not None
     assert d.highest == PaymentPoint(date=date(2026, 1, 1), amount=80)
     assert d.lowest == PaymentPoint(date=date(2026, 2, 1), amount=40)
+
+
+async def test_rows_trailing_includes_later_this_month(client):
+    db = get_database()
+    b = await make_bill(db, name="Ahead")
+    await make_payment(db, b, datetime(2026, 12, 20), 30)  # recorded ahead, this month
+    await make_payment(db, b, datetime(2027, 1, 5), 99)  # next month: excluded
+    (row,) = await report_service.get_bill_rows(db, T)
+    assert row.trailing_12 == 30

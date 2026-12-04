@@ -8,6 +8,7 @@ from app.services.report_service import (
     horizon_end,
     month_starts,
     project_occurrences,
+    month_end,
     resolve_range,
     week_starts,
 )
@@ -16,12 +17,18 @@ T = date(2026, 12, 4)
 M = relativedelta(months=1)
 
 
+def test_month_end() -> None:
+    assert month_end(date(2026, 12, 4)) == date(2026, 12, 31)
+    assert month_end(date(2028, 2, 29)) == date(2028, 2, 29)
+    assert month_end(date(2026, 4, 1)) == date(2026, 4, 30)
+
+
 def test_resolve_range():
-    assert resolve_range("12m", T, None) == (date(2026, 1, 1), T)
-    assert resolve_range("6m", T, None) == (date(2026, 7, 1), T)
-    assert resolve_range("24m", T, None) == (date(2025, 1, 1), T)
-    assert resolve_range("all", T, date(2024, 3, 15)) == (date(2024, 3, 1), T)
-    assert resolve_range("all", T, None) == (date(2026, 12, 1), T)
+    assert resolve_range("12m", T, None) == (date(2026, 1, 1), date(2026, 12, 31))
+    assert resolve_range("6m", T, None) == (date(2026, 7, 1), date(2026, 12, 31))
+    assert resolve_range("24m", T, None) == (date(2025, 1, 1), date(2026, 12, 31))
+    assert resolve_range("all", T, date(2024, 3, 15)) == (date(2024, 3, 1), date(2026, 12, 31))
+    assert resolve_range("all", T, None) == (date(2026, 12, 1), date(2026, 12, 31))
 
 
 def test_month_starts_spans_year():

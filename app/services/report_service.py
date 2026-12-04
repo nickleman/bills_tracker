@@ -39,12 +39,21 @@ def month_start(d: date) -> date:
     return d.replace(day=1)
 
 
+def month_end(d: date) -> date:
+    """Last day of d's month."""
+    return month_start(d) + relativedelta(months=1) - timedelta(days=1)
+
+
 def resolve_range(key: RangeKey, today: date, earliest_payment: date | None) -> tuple[date, date]:
-    """Return (start, end) for a range key; end is always today."""
+    """Return (start, end) for a range key; end is the last day of today's month.
+
+    Ending at month-end keeps payments recorded ahead (dated later this month) visible.
+    """
+    end = month_end(today)
     if key == "all":
-        return month_start(earliest_payment or today), today
+        return month_start(earliest_payment or today), end
     months = _RANGE_MONTHS[key]
-    return month_start(today) - relativedelta(months=months - 1), today
+    return month_start(today) - relativedelta(months=months - 1), end
 
 
 def month_starts(start: date, end: date) -> list[date]:
@@ -123,6 +132,21 @@ async def _load_bills(db: AsyncDatabase) -> dict[str, Bill]:
     return {str(d["_id"]): Bill(**d) async for d in db.bills.find({})}
 
 
+async def _earliest_payment_month(db: AsyncDatabase) -> date | None:
+    doc = await db.payments.find_one({}, sort=[("paid_date", 1)])
+    return month_start(doc["paid_date"].date()) if doc else None
+
+
+async def _complete_months(db: AsyncDatabase, start: date, end: date, cur: date) -> list[date]:
+    """Complete months averaged over: from the later of range start and the first
+    month with any payment, up to the month before the current one."""
+    earliest = await _earliest_payment_month(db)
+    if earliest is None:
+        return []
+    first = max(month_start(start), earliest)
+    return [m for m in month_starts(first, end) if m < cur]
+
+
 async def get_range(db: AsyncDatabase, key: RangeKey, today: date) -> tuple[date, date]:
     earliest: date | None = None
     if key == "all":
@@ -188,7 +212,7 @@ async def get_monthly_report(
             )
         )
 
-    complete = [m for m in in_range if m < cur]
+    complete = await _complete_months(db, start, end, cur)
     prev = cur - relativedelta(months=1)
     next_month = cur + relativedelta(months=1)
     rows: list[CategoryRow] = []
@@ -235,12 +259,13 @@ async def get_summary_report(
         if month_start(p["paid_date"].date()) == cur:
             cur_count += 1
 
-    complete = [m for m in month_starts(start, end) if m < cur]
+    complete = await _complete_months(db, start, end, cur)
     avg = sum(by_month[m].paid for m in complete) / len(complete) if complete else 0
 
     weeks = week_starts(today, 12)
     week_totals: dict[date, float] = {w: 0.0 for w in weeks}
-    async for p in db.payments.find({"paid_date": _bounds(weeks[0], today)}):
+    week_end = weeks[-1] + timedelta(days=6)
+    async for p in db.payments.find({"paid_date": _bounds(weeks[0], week_end)}):
         d = p["paid_date"].date()
         week_totals[d - timedelta(days=d.weekday())] += p["amount_paid"]
 
@@ -281,10 +306,11 @@ async def _payments_by_bill(db: AsyncDatabase) -> dict[str, list[dict[str, Any]]
 def _make_row(bill_id: str, bill: Bill, payments: list[dict[str, Any]], today: date) -> BillRow:
     one_ago = today - relativedelta(years=1)
     two_ago = today - relativedelta(years=2)
+    end = month_end(today)
     trailing = prior = 0.0
     for p in payments:
         d = p["paid_date"].date()
-        if one_ago < d <= today:
+        if one_ago < d <= end:
             trailing += p["amount_paid"]
         elif two_ago < d <= one_ago:
             prior += p["amount_paid"]
