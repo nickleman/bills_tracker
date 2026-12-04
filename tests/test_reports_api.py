@@ -69,3 +69,34 @@ async def test_bill_detail_not_found(client: AsyncClient, fixed_today) -> None: 
         r = await client.get(f"{BASE}/bills/{bid}")
         assert r.status_code == 404
         assert r.json() == {"detail": "Bill not found"}
+
+
+async def test_bills_q_stripped(client: AsyncClient, fixed_today) -> None:  # noqa: F811
+    await seed_bills(get_database())
+    r = await client.get(f"{BASE}/bills", params={"q": "  net  "})
+    assert [b["name"] for b in r.json()] == ["Netflix"]
+    r = await client.get(f"{BASE}/bills", params={"q": "  "})
+    assert len(r.json()) == 3
+
+
+async def test_bills_category_filter(client: AsyncClient, fixed_today) -> None:  # noqa: F811
+    await seed_bills(get_database())
+    r = await client.get(f"{BASE}/bills?category=insurance")
+    assert r.status_code == 200
+    assert [b["name"] for b in r.json()] == ["Zoo Insurance"]
+    assert (await client.get(f"{BASE}/bills?category=bogus")).status_code == 422
+
+
+async def test_bill_detail_points_and_recent(client: AsyncClient, fixed_today) -> None:  # noqa: F811
+    ids = await seed_bills(get_database())
+    r = await client.get(f"{BASE}/bills/{ids['Electric']}?range=12m")
+    body = r.json()
+    # 12m range starts 2026-01-01: the 2025 payment is outside the points but still "recent".
+    assert body["points"] == [{"date": "2026-06-10", "amount": 130}]
+    assert body["count"] == 1 and body["average"] == 130
+    assert body["recent"] == [
+        {"date": "2026-06-10", "amount": 130, "method": "Card"},
+        {"date": "2025-06-10", "amount": 100, "method": "Card"},
+    ]
+    r = await client.get(f"{BASE}/bills/{ids['Electric']}?range=24m")
+    assert [p["date"] for p in r.json()["points"]] == ["2025-06-10", "2026-06-10"]

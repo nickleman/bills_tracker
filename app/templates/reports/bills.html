@@ -1,5 +1,6 @@
 {% extends "reports/_layout.html" %}
 {% block report %}
+<div hx-history="false">
 {% if selected_id is none %}
 <p class="text-sm text-slate-600 py-8 text-center">No bills yet.</p>
 {% else %}
@@ -84,4 +85,5 @@
 </div>
 <script type="application/json" id="report-bill">{{ detail_json | tojson }}</script>
 {% endif %}
+</div>
 {% endblock %}

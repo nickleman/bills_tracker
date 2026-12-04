@@ -1,4 +1,4 @@
-{% if oob %}<span id="bill-count" hx-swap-oob="true" class="text-xs text-slate-500">{{ active_count }} active</span>{% endif %}
+{% if oob %}{% include "reports/_range_pills.html" %}<span id="bill-count" hx-swap-oob="true" class="text-xs text-slate-500">{{ active_count }} active</span>{% endif %}
 {% for row in rows %}
 {% set selected = row.id == selected_id %}
 <a href="/reports/bills{{ query_with(params, bill=row.id) }}" data-bill-row title="{{ row.name }}"

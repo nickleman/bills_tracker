@@ -23,7 +23,7 @@
 <div class="grid gap-5 grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
   {{ tile("Paid this month", paid_this_month, paid_this_month_count ~ (" payment" if paid_this_month_count == 1 else " payments")) }}
   {{ tile("Last month", last_month, "Previous calendar month") }}
-  {{ tile("Projected next month", projected_next_month, "From active recurring bills", True) }}
+  {{ tile("Projected next month", projected_next_month, "From active bills", True) }}
   {{ tile("Monthly average", monthly_average, "per month, complete months") }}
 </div>
 

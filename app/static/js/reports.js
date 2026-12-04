@@ -192,16 +192,19 @@ window.reportCharts = window.reportCharts || {};
   document.querySelectorAll("canvas[data-chart]").forEach(draw);
 
   // Category chips: toggle both the paid and projected dataset of a category.
-  document.querySelectorAll("input[data-toggle-dataset]").forEach(function (box) {
-    box.addEventListener("change", function () {
-      var chart = window.reportCharts[box.dataset.chartId];
-      if (!chart) return;
-      chart.data.datasets.forEach(function (ds, i) {
-        if (ds.categoryKey === box.dataset.toggleDataset) {
-          chart.setDatasetVisibility(i, box.checked);
-        }
-      });
-      chart.update();
+  function applyChip(box) {
+    var chart = window.reportCharts[box.dataset.chartId];
+    if (!chart) return;
+    chart.data.datasets.forEach(function (ds, i) {
+      if (ds.categoryKey === box.dataset.toggleDataset) {
+        chart.setDatasetVisibility(i, box.checked);
+      }
     });
+    chart.update();
+  }
+  document.querySelectorAll("input[data-toggle-dataset]").forEach(function (box) {
+    box.addEventListener("change", function () { applyChip(box); });
+    // Browser form restore can leave a box unticked on load; sync the chart to it.
+    if (!box.checked) applyChip(box);
   });
 })();

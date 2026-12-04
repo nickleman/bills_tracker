@@ -122,6 +122,11 @@ async def monthly_page(
     return resp
 
 
+def clean_q(q: str | None) -> str | None:
+    """Trim the search text; blank means no search."""
+    return (q or "").strip() or None
+
+
 def parse_category(category: str | None) -> BillCategory | None:
     """Query value to category: empty means All; anything unknown is a 422."""
     if not category:
@@ -146,7 +151,7 @@ async def _list_context(
     rows = await report_service.get_bill_rows(
         db,
         today,
-        q=q or None,
+        q=clean_q(q),
         category=parse_category(category),
         sort=sort,
         include_archived=archived,
@@ -157,6 +162,7 @@ async def _list_context(
         "selected_id": bill,
         "params": request.query_params,
         "range_key": range_key,
+        "range_labels": RANGE_LABELS,
     }
 
 
@@ -188,7 +194,7 @@ async def bills_page(
             "range_labels": RANGE_LABELS,
             "active_tab": "bills",
             "categories": [(c.value, category_label(c)) for c in CATEGORY_ORDER],
-            "q": q or "",
+            "q": clean_q(q) or "",
             "category": category or "",
             "sort": sort,
             "archived": archived,
@@ -253,7 +259,7 @@ async def api_bills(
     today: date = Depends(get_today),
 ) -> list[BillRow]:
     return await report_service.get_bill_rows(
-        db, today, q=q, category=category, sort=sort, include_archived=archived
+        db, today, q=clean_q(q), category=category, sort=sort, include_archived=archived
     )
 
 

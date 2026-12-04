@@ -110,7 +110,8 @@ async def test_monthly_page_empty(client, fixed_today):  # noqa: F811
     assert "No payments in this period." in r.text
     assert 'data-chart="monthly-total"' in r.text
     assert 'data-chart="monthly-category"' not in r.text
-    assert "No category spending to show." in r.text
+    assert r.text.count("No payments in this period.") == 1
+    assert "No category spending to show." not in r.text
 
 
 async def test_monthly_page_invalid_range(client, fixed_today):  # noqa: F811
@@ -231,3 +232,42 @@ async def test_hostile_query_escaped(client, fixed_today):  # noqa: F811
     assert "&lt;script&gt;x&lt;/script&gt;" in page.text
     part = await client.get(f"/reports/bills/list?q={evil}")
     assert "<script>x</script>" not in part.text
+
+
+async def test_history_config_rendered(client, fixed_today):  # noqa: F811
+    await seed_bills(get_database())
+    r = await client.get("/reports/bills")
+    assert """<meta name="htmx-config" content='{"refreshOnHistoryMiss":true}'>""" in r.text
+    assert r.text.index("htmx-config") < r.text.index("htmx.min.js")
+    assert 'hx-history="false"' in r.text
+    other = await client.get("/reports")
+    assert 'hx-history="false"' not in other.text
+
+
+async def test_bills_list_partial_rerenders_range_pills(client, fixed_today):  # noqa: F811
+    await seed_bills(get_database())
+    r = await client.get("/reports/bills/list?q=net&range=6m")
+    assert 'id="range-pills"' in r.text
+    assert 'hx-swap-oob="true"' in r.text
+    pills = r.text[r.text.index('id="range-pills"') :]
+    assert pills.count("q=net") >= 4
+    assert 'aria-current="true"' in pills
+    page = await client.get("/reports/bills?q=net")
+    assert page.text.count('id="range-pills"') == 1
+    assert 'hx-swap-oob="true" id="range-pills"' not in page.text
+
+
+async def test_projected_copy_not_recurring_only(client, fixed_today):  # noqa: F811
+    r = await client.get("/reports")
+    assert "From active bills" in r.text
+    assert "recurring" not in r.text.split("Projected next month", 1)[1].split("</p>", 2)[1]
+
+
+async def test_q_is_stripped(client, fixed_today):  # noqa: F811
+    await seed_bills(get_database())
+    r = await client.get("/reports/bills/list", params={"q": "  net  "})
+    assert "Netflix" in r.text
+    r = await client.get("/reports/bills", params={"q": "  net  "})
+    assert 'value="net"' in r.text
+    r = await client.get("/reports/bills/list", params={"q": "   "})
+    assert "Electric" in r.text and "Netflix" in r.text
