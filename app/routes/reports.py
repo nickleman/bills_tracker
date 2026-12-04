@@ -1,5 +1,5 @@
 from datetime import date
-from typing import cast, get_args
+from typing import Any, cast, get_args
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
@@ -8,11 +8,14 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.database import get_database
 from app.models.bill import BillCategory
 from app.models.report import (
+    CATEGORY_COLORS,
+    CATEGORY_ORDER,
     BillDetail,
     BillRow,
     BillSort,
     MonthlyReport,
     SummaryReport,
+    category_label,
 )
 from app.services import report_service
 from app.services.report_service import RangeKey
@@ -54,6 +57,16 @@ def remember_range(request: Request, response: Response, range_key: RangeKey) ->
         response.set_cookie("reports_range", range_key, max_age=_ONE_YEAR, samesite="lax")
 
 
+def monthly_payload(monthly: MonthlyReport) -> dict[str, Any]:
+    """Embedded JSON for the charts: the report plus all six categories in fixed order."""
+    data = monthly.model_dump(mode="json")
+    data["category_meta"] = [
+        {"category": c.value, "label": category_label(c), "color": CATEGORY_COLORS[c]}
+        for c in CATEGORY_ORDER
+    ]
+    return data
+
+
 @web_router.get("/reports", response_class=HTMLResponse)
 async def overview(
     request: Request,
@@ -69,7 +82,7 @@ async def overview(
         "reports/overview.html",
         {
             "summary": summary.model_dump(mode="json"),
-            "monthly": monthly.model_dump(mode="json"),
+            "monthly": monthly_payload(monthly),
             "has_payments": summary.has_payments,
             "paid_this_month": summary.paid_this_month,
             "paid_this_month_count": summary.paid_this_month_count,
@@ -80,6 +93,29 @@ async def overview(
             "range_labels": RANGE_LABELS,
             "range_phrase": _RANGE_PHRASES[range_key],
             "active_tab": "overview",
+        },
+    )
+    remember_range(request, resp, range_key)
+    return resp
+
+
+@web_router.get("/reports/monthly", response_class=HTMLResponse)
+async def monthly_page(
+    request: Request,
+    range_key: RangeKey = Depends(page_range),
+    db: AsyncDatabase = Depends(get_database),
+    today: date = Depends(get_today),
+) -> Response:
+    start, end = await report_service.get_range(db, range_key, today)
+    monthly = await report_service.get_monthly_report(db, start, end, today)
+    resp = templates.TemplateResponse(
+        request,
+        "reports/monthly.html",
+        {
+            "monthly": monthly_payload(monthly),
+            "range_key": range_key,
+            "range_labels": RANGE_LABELS,
+            "active_tab": "monthly",
         },
     )
     remember_range(request, resp, range_key)

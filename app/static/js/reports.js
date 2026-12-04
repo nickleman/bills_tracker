@@ -8,11 +8,19 @@ window.reportCharts = window.reportCharts || {};
   var METHOD = "#64748b";
   var INK = "#475569";
   var GRID = "#e2e8f0";
-  var CATEGORY_COLORS = {
-    Rent: "#257de0", Loan: "#f2a600", Utilities: "#f47230",
-    Insurance: "#00b894", Subscription: "#ee7fac", Other: "#008a17",
-  };
+  // Category colours come from the server (report-monthly `categories`);
+  // the overview's category-bars chart looks them up by display name.
+  var CATEGORY_COLORS = {};
+  (function () {
+    var src = document.getElementById("report-monthly");
+    if (!src) return;
+    JSON.parse(src.textContent).category_meta.forEach(function (c) { CATEGORY_COLORS[c.label] = c.color; });
+  })();
 
+  function hexAlpha(hex, a) {
+    var n = parseInt(hex.slice(1), 16);
+    return "rgba(" + (n >> 16) + ", " + ((n >> 8) & 255) + ", " + (n & 255) + ", " + a + ")";
+  }
   function dollars(v) {
     return "$" + Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 });
   }
@@ -64,7 +72,7 @@ window.reportCharts = window.reportCharts || {};
           ctx.save();
           ctx.setLineDash([4, 3]);
           ctx.lineWidth = 1.5;
-          ctx.strokeStyle = PAID;
+          ctx.strokeStyle = ds.outlineColor || PAID;
           ctx.strokeRect(p.x - p.width / 2, p.y, p.width, h);
           ctx.restore();
         });
@@ -102,6 +110,32 @@ window.reportCharts = window.reportCharts || {};
       };
       return cfg;
     },
+    "monthly-category": function (data) {
+      var months = data.months;
+      var datasets = [];
+      data.category_meta.forEach(function (c) {
+        var key = c.category;
+        datasets.push({ label: c.label, data: months.map(function (m) { return m.paid_by_category[key]; }),
+          backgroundColor: c.color, borderColor: "#fff", borderWidth: 2, borderSkipped: false, stack: "s", categoryKey: key });
+        datasets.push({ label: c.label + " (projected)",
+          data: months.map(function (m) { return m.projected_by_category[key]; }),
+          backgroundColor: hexAlpha(c.color, 0.45), borderWidth: 0, borderSkipped: false, stack: "s",
+          dashedOutline: true, outlineColor: c.color, categoryKey: key });
+      });
+      var cfg = {
+        type: "bar",
+        data: { labels: months.map(function (m) { return m.label; }), datasets: datasets },
+        options: baseOptions(false, dollars),
+        plugins: [dashedOutlinePlugin],
+      };
+      cfg.options.scales.x.stacked = true;
+      cfg.options.scales.y.stacked = true;
+      cfg.options.plugins.tooltip.filter = function (item) { return item.parsed.y !== 0; };
+      cfg.options.plugins.tooltip.callbacks.label = function (c) {
+        return " " + c.dataset.label + ": " + money(c.parsed.y);
+      };
+      return cfg;
+    },
     "category-bars": function (data) {
       var rows = data.category_totals;
       return bars(true, rows.map(function (r) { return r.name; }),
@@ -128,4 +162,18 @@ window.reportCharts = window.reportCharts || {};
   }
 
   document.querySelectorAll("canvas[data-chart]").forEach(draw);
+
+  // Category chips: toggle both the paid and projected dataset of a category.
+  document.querySelectorAll("input[data-toggle-dataset]").forEach(function (box) {
+    box.addEventListener("change", function () {
+      var chart = window.reportCharts[box.dataset.chartId];
+      if (!chart) return;
+      chart.data.datasets.forEach(function (ds, i) {
+        if (ds.categoryKey === box.dataset.toggleDataset) {
+          chart.setDatasetVisibility(i, box.checked);
+        }
+      });
+      chart.update();
+    });
+  });
 })();

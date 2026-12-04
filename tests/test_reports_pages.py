@@ -78,3 +78,39 @@ async def test_tab_links_carry_range(client, fixed_today):  # noqa: F811
     r = await client.get("/reports?range=6m")
     assert 'href="/reports/monthly?range=6m"' in r.text
     assert 'href="/reports/bills?range=6m"' in r.text
+
+
+async def test_monthly_page_renders(client, fixed_today):  # noqa: F811
+    await seed_monthly(get_database())
+    r = await client.get("/reports/monthly?range=6m")
+    assert r.status_code == 200
+    html = r.text
+    assert 'data-chart="monthly-total"' in html
+    assert 'data-chart="monthly-category"' in html
+    chips = re.findall(r'<input[^>]*data-toggle-dataset="(\w+)"[^>]*>', html)
+    assert chips == ["rent", "loan", "utilities", "insurance", "subscription", "other"]
+    labels = re.findall(r'data-toggle-dataset="\w+"[^>]*>\s*<span[^>]*></span>\s*(\w+)', html)
+    assert labels == ["Rent", "Loan", "Utilities", "Insurance", "Subscription", "Other"]
+    row = re.search(r"<tr[^>]*>(?:(?!</tr>).)*Utilities(?:(?!</tr>).)*</tr>", html, re.S)
+    assert row and "$330.00" in row.group(0) and "$66.00" in row.group(0)
+    assert re.search(r'href="/reports/monthly"[^>]*aria-current="page"', html) or re.search(
+        r'aria-current="page"[^>]*>\s*Monthly spend', html
+    )
+    assert 'href="/reports/monthly?range=12m"' in html or 'href="?range=12m"' in html
+    assert _embedded(html, "report-monthly")["category_meta"][5]["category"] == "other"
+    for c in re.findall(r"<canvas[^>]*>", html):
+        assert 'role="img"' in c and "aria-label=" in c
+    assert "reports_range=6m" in r.headers["set-cookie"]
+
+
+async def test_monthly_page_empty(client, fixed_today):  # noqa: F811
+    r = await client.get("/reports/monthly")
+    assert r.status_code == 200
+    assert "No payments in this period." in r.text
+    assert 'data-chart="monthly-total"' in r.text
+    assert 'data-chart="monthly-category"' not in r.text
+    assert "No category spending to show." in r.text
+
+
+async def test_monthly_page_invalid_range(client, fixed_today):  # noqa: F811
+    assert (await client.get("/reports/monthly?range=3y")).status_code == 422

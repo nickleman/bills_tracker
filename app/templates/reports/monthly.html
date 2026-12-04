@@ -1,0 +1,59 @@
+{% extends "reports/_layout.html" %}
+{% block report %}
+{% set total_title = "Total monthly spend" %}{% set total_height = "h-80" %}
+{% include "reports/_monthly_total.html" %}
+
+<section class="bg-white border border-slate-200 rounded-xl shadow-sm p-6 flex flex-col gap-4">
+  <div class="flex flex-col gap-3">
+    <h2 class="text-base font-semibold text-slate-800">Monthly spend by category</h2>
+    {% if monthly.has_payments %}
+    <div class="flex flex-wrap gap-2" role="group" aria-label="Categories shown">
+      {% for c in monthly.category_meta %}
+      <label class="flex items-center gap-1.5 text-[13px] text-slate-600 pl-1.5 pr-2.5 py-1 border border-slate-200 rounded-full bg-white cursor-pointer">
+        <input type="checkbox" checked class="accent-green-700" data-toggle-dataset="{{ c.category }}" data-chart-id="chart-monthly-category">
+        <span aria-hidden="true" class="w-2.5 h-2.5 rounded-[3px]" style="background: {{ c.color }}"></span>{{ c.label }}
+      </label>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% if monthly.has_payments %}
+  <div class="relative h-80">
+    <canvas id="chart-monthly-category" data-chart="monthly-category" data-source="report-monthly" role="img"
+            aria-label="Monthly spend by category, stacked, {{ monthly.months[0].label }} to {{ monthly.months[-1].label }}, with projected months outlined"></canvas>
+  </div>
+  <p class="text-xs text-slate-500">Lighter segments inside a dashed outline are projected. Untick a category to hide it, e.g. take Rent out to see the smaller bills.</p>
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm text-slate-800">
+      <thead>
+        <tr class="text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <th scope="col" class="px-3 py-2 text-left">Category</th>
+          <th scope="col" class="px-3 py-2 text-right">Last complete month</th>
+          <th scope="col" class="px-3 py-2 text-right">Monthly average</th>
+          <th scope="col" class="px-3 py-2 text-right">Total in range</th>
+          <th scope="col" class="px-3 py-2 text-right">Next month projected</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in monthly.categories %}
+        <tr class="border-t border-slate-100">
+          <th scope="row" class="px-3 py-2.5 text-left font-medium">
+            <span class="inline-flex items-center gap-2"><span aria-hidden="true" class="w-2.5 h-2.5 rounded-[3px]" style="background: {{ c.color }}"></span>{{ c.label }}</span>
+          </th>
+          <td class="px-3 py-2.5 text-right tabular-nums">{{ c.last_month | currency }}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums">{{ c.monthly_average | currency }}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums">{{ c.total | currency }}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums">{{ c.next_projected | currency }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-sm text-slate-600 py-8 text-center">No payments in this period.</p>
+  <p class="text-sm text-slate-600 text-center">No category spending to show.</p>
+  {% endif %}
+</section>
+
+<script type="application/json" id="report-monthly">{{ monthly | tojson }}</script>
+{% endblock %}
