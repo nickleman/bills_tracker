@@ -28,14 +28,18 @@ async def get_payment(db: AsyncDatabase, payment_id: str) -> Payment | None:
     return Payment(**doc)
 
 
-async def create_payment(db: AsyncDatabase, data: PaymentCreate) -> Payment:
+async def create_payment(db: AsyncDatabase, data: PaymentCreate) -> Payment | None:
+    if not ObjectId.is_valid(data.bill_id):
+        return None
+    bill_doc = await db.bills.find_one({"_id": ObjectId(data.bill_id)})
+    if not bill_doc:
+        return None
     now = datetime.now(timezone.utc)
     doc = data.model_dump()
     doc["created_at"] = now
     result = await db.payments.insert_one(doc)
 
-    bill_doc = await db.bills.find_one({"_id": ObjectId(data.bill_id)})
-    if bill_doc and bill_doc.get("recurring") and bill_doc.get("frequency"):
+    if bill_doc.get("recurring") and bill_doc.get("frequency"):
         delta = BillFrequency(bill_doc["frequency"]).as_delta()
         next_due = bill_doc["due_date"] + delta
         await db.bills.update_one(

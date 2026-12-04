@@ -99,7 +99,7 @@
             </form>
             {% else %}
             <form method="post" action="/bills/{{ bill.id }}/archive"
-                  onsubmit="return confirm('Archive {{ bill.name }}?')">
+                  onsubmit='return confirm({{ ('Archive ' ~ bill.name ~ '?') | tojson }})'>
               <button type="submit" title="Archive"
                       class="text-slate-400 hover:text-green-700 transition">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -119,6 +119,10 @@
   {% if active_status == 'overdue' and any_bills_exist %}
   <p class="px-6 py-12 text-center text-green-600 text-sm font-medium">
     No overdue bills — great work!
+  </p>
+  {% elif archived_view %}
+  <p class="px-6 py-12 text-center text-slate-400 text-sm">
+    No archived bills.
   </p>
   {% else %}
   <p class="px-6 py-12 text-center text-slate-400 text-sm">

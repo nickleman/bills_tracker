@@ -101,6 +101,7 @@
   {% endif %}
 </div>
 
+{% if not bill.archived_at %}
 <div class="flex items-center justify-between mb-3">
   <h2 class="font-semibold text-slate-700">Record a Payment</h2>
   <a href="/payments/new?bill_id={{ bill.id }}"
@@ -108,4 +109,5 @@
     + Record Payment
   </a>
 </div>
+{% endif %}
 {% endblock %}

@@ -26,12 +26,15 @@ async def create_bill(client: AsyncClient, overrides: dict | None = None) -> dic
 
 
 async def pay_bill(client: AsyncClient, bill_id: str, paid_date: datetime) -> None:
-    resp = await client.post("/api/v1/payments", json={
-        "bill_id": bill_id,
-        "amount_paid": 150.00,
-        "paid_date": paid_date.isoformat(),
-        "payment_method": "bank_transfer",
-    })
+    resp = await client.post(
+        "/api/v1/payments",
+        json={
+            "bill_id": bill_id,
+            "amount_paid": 150.00,
+            "paid_date": paid_date.isoformat(),
+            "payment_method": "bank_transfer",
+        },
+    )
     assert resp.status_code == 201
 
 
@@ -113,16 +116,18 @@ async def test_paid_filter_excludes_archived_recurring_paid_this_cycle(client: A
 async def test_legacy_bill_without_archived_at_field_is_active(client: AsyncClient):
     db = get_database()
     now = datetime.now(UTC)
-    await db.bills.insert_one({
-        "name": "Legacy",
-        "amount": 10.0,
-        "due_date": now + timedelta(days=5),
-        "category": "utilities",
-        "status": "upcoming",
-        "recurring": False,
-        "created_at": now,
-        "updated_at": now,
-    })
+    await db.bills.insert_one(
+        {
+            "name": "Legacy",
+            "amount": 10.0,
+            "due_date": now + timedelta(days=5),
+            "category": "utilities",
+            "status": "upcoming",
+            "recurring": False,
+            "created_at": now,
+            "updated_at": now,
+        }
+    )
     assert [b.name for b in await bill_service.get_all_bills(db)] == ["Legacy"]
     assert await bill_service.any_bills_exist(db) is True
 
@@ -294,7 +299,7 @@ class TestArchiveWeb:
         bill = await create_bill(client)
         await client.post(f"/bills/{bill['id']}/archive")
         text = (await client.get(f"/bills/{bill['id']}")).text
-        assert "Archived" in text
+        assert f"Archived {datetime.now(UTC).strftime('%b %d, %Y')}" in text
         assert f"/bills/{bill['id']}/unarchive" in text
         assert f'/bills/{bill["id"]}/archive"' not in text
 
@@ -319,3 +324,30 @@ class TestArchiveWeb:
         assert resp.status_code == 303
         assert resp.headers["location"] == "/bills"
         assert await bill_service.get_bill(get_database(), bill["id"]) is None
+
+    async def test_archive_confirm_escapes_apostrophe(self, client: AsyncClient):
+        await create_bill(client, {"name": "Bob's Gym"})
+        text = (await client.get("/bills")).text
+        assert "confirm('Archive Bob" not in text
+        assert "onsubmit='return confirm(\"Archive Bob\\u0027s Gym?\")'" in text
+
+    async def test_payments_page_shows_archived_bill_payments(self, client: AsyncClient):
+        bill = await create_bill(client, {"name": "Old Gym"})
+        await pay_bill(client, bill["id"], soon(-1))
+        await client.post(f"/bills/{bill['id']}/archive")
+        text = (await client.get("/payments")).text
+        assert "Old Gym" in text
+        assert "Unknown" not in text
+
+    async def test_archived_tab_empty_state(self, client: AsyncClient):
+        await create_bill(client)
+        text = (await client.get("/bills?archived=1")).text
+        assert "No archived bills." in text
+        assert "Add your first bill" not in text
+
+    async def test_detail_archived_hides_record_payment(self, client: AsyncClient):
+        bill = await create_bill(client)
+        link = f"/payments/new?bill_id={bill['id']}"
+        assert link in (await client.get(f"/bills/{bill['id']}")).text
+        await client.post(f"/bills/{bill['id']}/archive")
+        assert link not in (await client.get(f"/bills/{bill['id']}")).text

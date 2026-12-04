@@ -1,4 +1,5 @@
 import pytest
+from bson import ObjectId
 from httpx import AsyncClient
 
 BILL_PAYLOAD = {
@@ -33,7 +34,9 @@ async def create_payment(client: AsyncClient, bill_id: str, overrides: dict = {}
 
 
 class TestCreatePayment:
-    async def test_creates_payment_and_advances_recurring_bill(self, client: AsyncClient, bill_id: str):
+    async def test_creates_payment_and_advances_recurring_bill(
+        self, client: AsyncClient, bill_id: str
+    ):
         resp = await client.post(
             "/api/v1/payments",
             json={**PAYMENT_PAYLOAD, "bill_id": bill_id},
@@ -49,9 +52,16 @@ class TestCreatePayment:
         assert bill["due_date"].startswith("2025-03-20")
 
     async def test_creates_payment_and_marks_non_recurring_bill_paid(self, client: AsyncClient):
-        bill_id = (await client.post("/api/v1/bills", json={
-            **BILL_PAYLOAD, "recurring": False, "frequency": None,
-        })).json()["id"]
+        bill_id = (
+            await client.post(
+                "/api/v1/bills",
+                json={
+                    **BILL_PAYLOAD,
+                    "recurring": False,
+                    "frequency": None,
+                },
+            )
+        ).json()["id"]
         await client.post("/api/v1/payments", json={**PAYMENT_PAYLOAD, "bill_id": bill_id})
         bill = (await client.get(f"/api/v1/bills/{bill_id}")).json()
         assert bill["status"] == "paid"
@@ -143,3 +153,25 @@ class TestPaymentWebForm:
         )
         assert resp.status_code == 303
         assert resp.headers["location"] == "/"
+
+
+class TestPaymentUnknownBill:
+    async def test_api_create_payment_unknown_bill_404(self, client: AsyncClient):
+        resp = await client.post(
+            "/api/v1/payments", json={**PAYMENT_PAYLOAD, "bill_id": str(ObjectId())}
+        )
+        assert resp.status_code == 404
+        assert (await client.get("/api/v1/payments")).json() == []
+
+    async def test_web_create_payment_unknown_bill_404(self, client: AsyncClient):
+        resp = await client.post(
+            "/payments",
+            data={
+                "bill_id": str(ObjectId()),
+                "amount_paid": "80.00",
+                "paid_date": "2025-02-19",
+                "payment_method": "bank_transfer",
+            },
+        )
+        assert resp.status_code == 404
+        assert (await client.get("/api/v1/payments")).json() == []

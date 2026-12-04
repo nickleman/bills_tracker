@@ -69,7 +69,8 @@ async def payments_create(
         payment_method=payment_method,
         notes=notes or None,
     )
-    await payment_service.create_payment(db, data)
+    if await payment_service.create_payment(db, data) is None:
+        raise HTTPException(status_code=404, detail="Bill not found")
     return RedirectResponse(url="/", status_code=303)
 
 
@@ -101,6 +102,8 @@ async def api_create_payment(
     data: PaymentCreate, db: AsyncDatabase = Depends(get_database)
 ):
     payment = await payment_service.create_payment(db, data)
+    if payment is None:
+        raise HTTPException(status_code=404, detail="Bill not found")
     return payment.model_dump(by_alias=False)
 
 
