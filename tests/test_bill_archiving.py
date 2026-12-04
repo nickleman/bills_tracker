@@ -173,3 +173,70 @@ async def test_delete_unknown_returns_not_found(client: AsyncClient):
     db = get_database()
     for bad_id in ("nope", str(ObjectId())):
         assert await bill_service.delete_bill(db, bad_id) == DeleteResult.not_found
+
+
+class TestArchiveApi:
+    async def test_api_archive_returns_bill_with_archived_at(self, client: AsyncClient):
+        bill = await create_bill(client)
+        resp = await client.post(f"/api/v1/bills/{bill['id']}/archive")
+        assert resp.status_code == 200
+        assert resp.json()["archived_at"] is not None
+
+    async def test_api_unarchive_returns_bill_without_archived_at(self, client: AsyncClient):
+        bill = await create_bill(client)
+        await client.post(f"/api/v1/bills/{bill['id']}/archive")
+        resp = await client.post(f"/api/v1/bills/{bill['id']}/unarchive")
+        assert resp.status_code == 200
+        assert resp.json()["archived_at"] is None
+
+    async def test_api_archive_and_unarchive_unknown_id_404(self, client: AsyncClient):
+        for bad_id in ("nope", str(ObjectId())):
+            for action in ("archive", "unarchive"):
+                resp = await client.post(f"/api/v1/bills/{bad_id}/{action}")
+                assert resp.status_code == 404
+
+    async def test_api_list_excludes_archived_by_default(self, client: AsyncClient):
+        active = await create_bill(client, {"name": "Active"})
+        gone = await create_bill(client, {"name": "Gone"})
+        await client.post(f"/api/v1/bills/{gone['id']}/archive")
+        resp = await client.get("/api/v1/bills")
+        assert [b["id"] for b in resp.json()] == [active["id"]]
+
+    async def test_api_list_archived_true_returns_archived_only(self, client: AsyncClient):
+        await create_bill(client, {"name": "Active"})
+        gone = await create_bill(client, {"name": "Gone"})
+        await client.post(f"/api/v1/bills/{gone['id']}/archive")
+        resp = await client.get("/api/v1/bills", params={"archived": "true"})
+        assert [b["id"] for b in resp.json()] == [gone["id"]]
+
+    async def test_api_get_archived_bill_still_works(self, client: AsyncClient):
+        bill = await create_bill(client)
+        await client.post(f"/api/v1/bills/{bill['id']}/archive")
+        resp = await client.get(f"/api/v1/bills/{bill['id']}")
+        assert resp.status_code == 200
+
+    async def test_api_delete_with_payments_409(self, client: AsyncClient):
+        bill = await create_bill(client)
+        await pay_bill(client, bill["id"], soon(-1))
+        resp = await client.delete(f"/api/v1/bills/{bill['id']}")
+        assert resp.status_code == 409
+        assert resp.json()["detail"] == "Bill has payments; archive it instead"
+
+    async def test_api_delete_without_payments_204(self, client: AsyncClient):
+        bill = await create_bill(client)
+        resp = await client.delete(f"/api/v1/bills/{bill['id']}")
+        assert resp.status_code == 204
+
+    async def test_api_delete_unknown_404(self, client: AsyncClient):
+        resp = await client.delete(f"/api/v1/bills/{ObjectId()}")
+        assert resp.status_code == 404
+
+    async def test_api_put_cannot_set_archived_at(self, client: AsyncClient):
+        bill = await create_bill(client)
+        resp = await client.put(
+            f"/api/v1/bills/{bill['id']}", json={"archived_at": "2025-01-01T00:00:00"}
+        )
+        assert resp.status_code == 200
+        assert resp.json()["archived_at"] is None
+        got = await client.get(f"/api/v1/bills/{bill['id']}")
+        assert got.json()["archived_at"] is None

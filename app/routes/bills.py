@@ -197,9 +197,10 @@ api_router = APIRouter(prefix="/bills", tags=["bills-api"])
 @api_router.get("", response_model=list[dict])
 async def api_list_bills(
     status: str | None = None,
+    archived: bool = False,
     db: AsyncDatabase = Depends(get_database),
 ):
-    bills = await bill_service.get_all_bills(db, status=status)
+    bills = await bill_service.get_all_bills(db, status=status, archived=archived)
     return [b.model_dump(by_alias=False) for b in bills]
 
 
@@ -229,7 +230,26 @@ async def api_update_bill(
     return bill.model_dump(by_alias=False)
 
 
+@api_router.post("/{bill_id}/archive")
+async def api_archive_bill(bill_id: str, db: AsyncDatabase = Depends(get_database)):
+    bill = await bill_service.archive_bill(db, bill_id)
+    if not bill:
+        raise HTTPException(status_code=404, detail="Bill not found")
+    return bill.model_dump(by_alias=False)
+
+
+@api_router.post("/{bill_id}/unarchive")
+async def api_unarchive_bill(bill_id: str, db: AsyncDatabase = Depends(get_database)):
+    bill = await bill_service.unarchive_bill(db, bill_id)
+    if not bill:
+        raise HTTPException(status_code=404, detail="Bill not found")
+    return bill.model_dump(by_alias=False)
+
+
 @api_router.delete("/{bill_id}", status_code=204)
 async def api_delete_bill(bill_id: str, db: AsyncDatabase = Depends(get_database)):
-    if await bill_service.delete_bill(db, bill_id) != bill_service.DeleteResult.deleted:
+    result = await bill_service.delete_bill(db, bill_id)
+    if result == bill_service.DeleteResult.not_found:
         raise HTTPException(status_code=404, detail="Bill not found")
+    if result == bill_service.DeleteResult.has_payments:
+        raise HTTPException(status_code=409, detail="Bill has payments; archive it instead")
