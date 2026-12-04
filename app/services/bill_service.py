@@ -1,5 +1,6 @@
 import enum
 from datetime import datetime, timedelta, timezone
+from typing import Any
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 from app.models.bill import (
@@ -80,7 +81,7 @@ def sort_and_filter(
     if needle:
         bills = [b for b in bills if needle in b.name.casefold()]
 
-    def primary(b: Bill) -> object:
+    def primary(b: Bill) -> Any:
         match sort:
             case BillSortKey.name:
                 return b.name.casefold()
@@ -92,6 +93,8 @@ def sort_and_filter(
                 return b.amount
             case BillSortKey.status:
                 return _STATUS_RANK[BillStatus.paid if paid_view else BillStatus(b.status)]
+            case _:
+                return b.due_date
 
     # Two stable passes: tie-break first, then primary (reverse keeps ties in tie-break order).
     ordered = sorted(bills, key=lambda b: (b.name.casefold(), b.due_date))

@@ -38,7 +38,7 @@
   </a>
 </div>
 
-<form id="bill-filter" class="mb-4" onsubmit="return false"
+<form id="bill-filter" class="mb-4" onsubmit="return false" hx-sync="this:replace"
       hx-get="/bills/table" hx-target="#bill-table"
       hx-trigger="input changed delay:200ms from:input[name=q], submit">
   <input type="search" name="q" autocomplete="off" placeholder="Search bills by name"
@@ -51,4 +51,10 @@
 <div id="bill-table" class="bg-white rounded-xl shadow-sm border border-slate-200">
   {% include "bills/_table.html" %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+</script>
 {% endblock %}

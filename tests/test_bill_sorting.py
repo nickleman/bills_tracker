@@ -1,4 +1,5 @@
-from datetime import UTC, datetime
+import re
+from datetime import UTC, datetime, timedelta
 
 from httpx import AsyncClient
 
@@ -131,8 +132,8 @@ async def test_bills_page_no_store(client: AsyncClient):
 
 async def test_bills_page_has_search_box(client: AsyncClient):
     html = (await client.get("/bills")).text
-    assert '<input type="search" name="q"' in html
-    assert 'autocomplete="off"' in html
+    tag = re.search(r'<input[^>]*name="q"[^>]*>', html)
+    assert tag and 'autocomplete="off"' in tag.group(0)
     assert 'hx-get="/bills/table"' in html
 
 
@@ -140,7 +141,10 @@ async def test_bills_page_default_marks_due_asc(client: AsyncClient):
     await create_bill(client)
     html = (await client.get("/bills")).text
     assert 'aria-sort="ascending"' in html
-    assert "Due Date ▲" in html
+    due_btn = r'<button[^>]*id="sort-due"[^>]*>\s*Due Date\s*<span aria-hidden="true">▲</span>'
+    assert re.search(due_btn, html)
+    assert html.count("▲") == 1
+    assert html.count("▼") == 0
     assert "hx-push-url" not in html
 
 
@@ -151,7 +155,7 @@ async def test_table_partial_sort_name_desc(client: AsyncClient):
     assert "<html" not in html
     assert html.index("Zeta") < html.index("Mid") < html.index("Alpha")
     assert 'aria-sort="descending"' in html
-    assert "Name ▼" in html
+    assert re.search(r'id="sort-name"[^>]*>\s*Name\s*<span aria-hidden="true">▼</span>', html)
 
 
 async def test_table_partial_header_toggles(client: AsyncClient):
@@ -160,8 +164,8 @@ async def test_table_partial_header_toggles(client: AsyncClient):
     assert '"sort": "name", "dir": "desc"' in html
     for key in ("category", "due", "amount", "status"):
         assert f'"sort": "{key}", "dir": "asc"' in html
-    assert 'name="sort" value="name"' in html
-    assert 'name="dir" value="asc"' in html
+    assert re.search(r'<input type="hidden" name="sort" value="name" form="bill-filter">', html)
+    assert re.search(r'<input type="hidden" name="dir" value="asc" form="bill-filter">', html)
 
 
 async def test_table_partial_search_no_match_escaped(client: AsyncClient):
@@ -173,10 +177,11 @@ async def test_table_partial_search_no_match_escaped(client: AsyncClient):
 
 
 async def test_table_partial_keeps_status_filter(client: AsyncClient):
+    await create_bill(client, {"name": "Late Zed", "status": "overdue"})
     await create_bill(client, {"name": "Late One", "status": "overdue"})
     await create_bill(client, {"name": "Fine One", "status": "upcoming"})
     html = (await client.get("/bills/table?status=overdue&sort=name")).text
-    assert "Late One" in html
+    assert html.index("Late One") < html.index("Late Zed")
     assert "Fine One" not in html
     html = (await client.get("/bills/table?status=paid")).text
     assert "Late One" not in html
@@ -202,3 +207,61 @@ async def test_table_partial_archived(client: AsyncClient):
 async def test_table_partial_invalid_sort_422(client: AsyncClient):
     assert (await client.get("/bills/table?sort=bogus")).status_code == 422
     assert (await client.get("/bills/table?dir=up")).status_code == 422
+
+
+def test_due_date_tiebreak_both_directions():
+    bills = [mk("Same", amount=5, day=9), mk("Same", amount=5, day=2)]
+    for d in (SortDir.asc, SortDir.desc):
+        out = sort_and_filter(bills, sort=BillSortKey.amount, dir=d)
+        assert [b.due_date.day for b in out] == [2, 9]
+
+
+async def _paid_view_setup(client: AsyncClient) -> None:
+    due = (datetime.now(UTC) + timedelta(days=3)).replace(microsecond=0)
+    rec = await create_bill(
+        client,
+        {
+            "name": "Zed Recurring",
+            "due_date": due.isoformat(),
+            "status": "upcoming",
+            "recurring": True,
+            "frequency": "monthly",
+        },
+    )
+    await client.post(
+        "/api/v1/payments",
+        json={
+            "bill_id": rec["id"],
+            "amount_paid": 10.0,
+            "paid_date": (due - timedelta(days=1)).isoformat(),
+            "payment_method": "bank_transfer",
+        },
+    )
+    await create_bill(client, {"name": "Alpha Paid", "status": "paid"})
+
+
+async def test_paid_view_status_sort_partial(client: AsyncClient):
+    await _paid_view_setup(client)
+    html = (await client.get("/bills/table?status=paid&sort=status")).text
+    assert html.index("Alpha Paid") < html.index("Zed Recurring")
+    assert html.count(">Paid</span>") == 2
+    assert "Upcoming</span>" not in html
+
+
+async def test_paid_view_status_sort_api(client: AsyncClient):
+    await _paid_view_setup(client)
+    resp = await client.get("/api/v1/bills?status=paid&sort=status")
+    assert [b["name"] for b in resp.json()] == ["Alpha Paid", "Zed Recurring"]
+
+
+async def test_bills_page_reloads_on_bfcache_restore(client: AsyncClient):
+    html = (await client.get("/bills")).text
+    assert "pageshow" in html and "persisted" in html and "location.reload()" in html
+
+
+async def test_header_buttons_have_ids_and_sync(client: AsyncClient):
+    await create_bill(client)
+    html = (await client.get("/bills")).text
+    for key in ("name", "category", "due", "amount", "status"):
+        assert f'id="sort-{key}"' in html
+    assert html.count('hx-sync="#bill-filter:replace"') == 5

@@ -2,13 +2,14 @@
 {% set active = sort == key %}
 <th class="px-6 py-3 {{ align }}"
     aria-sort="{% if active %}{{ 'ascending' if sort_dir == 'asc' else 'descending' }}{% else %}none{% endif %}">
-  <button type="button"
+  <button type="button" id="sort-{{ key }}"
+          hx-sync="#bill-filter:replace"
           hx-get="/bills/table"
           hx-include="#bill-filter"
           hx-vals='{"sort": "{{ key }}", "dir": "{{ 'desc' if active and sort_dir == 'asc' else 'asc' }}"}'
           hx-target="#bill-table"
           class="uppercase font-medium hover:text-green-700 transition {% if active %}text-slate-800{% endif %}">
-    {{ label }}{% if active %} {{ '▲' if sort_dir == 'asc' else '▼' }}{% endif %}
+    {{ label }}{% if active %} <span aria-hidden="true">{{ '▲' if sort_dir == 'asc' else '▼' }}</span>{% endif %}
   </button>
 </th>
 {% endmacro %}
