@@ -117,3 +117,88 @@ async def test_api_invalid_sort_422(client: AsyncClient):
 
 async def test_api_invalid_dir_422(client: AsyncClient):
     assert (await client.get("/api/v1/bills?dir=sideways")).status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# Web table partial
+# ---------------------------------------------------------------------------
+
+
+async def test_bills_page_no_store(client: AsyncClient):
+    resp = await client.get("/bills")
+    assert "no-store" in resp.headers["cache-control"]
+
+
+async def test_bills_page_has_search_box(client: AsyncClient):
+    html = (await client.get("/bills")).text
+    assert '<input type="search" name="q"' in html
+    assert 'autocomplete="off"' in html
+    assert 'hx-get="/bills/table"' in html
+
+
+async def test_bills_page_default_marks_due_asc(client: AsyncClient):
+    await create_bill(client)
+    html = (await client.get("/bills")).text
+    assert 'aria-sort="ascending"' in html
+    assert "Due Date ▲" in html
+    assert "hx-push-url" not in html
+
+
+async def test_table_partial_sort_name_desc(client: AsyncClient):
+    for n in ("Alpha", "Zeta", "Mid"):
+        await create_bill(client, {"name": n})
+    html = (await client.get("/bills/table?sort=name&dir=desc")).text
+    assert "<html" not in html
+    assert html.index("Zeta") < html.index("Mid") < html.index("Alpha")
+    assert 'aria-sort="descending"' in html
+    assert "Name ▼" in html
+
+
+async def test_table_partial_header_toggles(client: AsyncClient):
+    await create_bill(client)
+    html = (await client.get("/bills/table?sort=name&dir=asc")).text
+    assert '"sort": "name", "dir": "desc"' in html
+    for key in ("category", "due", "amount", "status"):
+        assert f'"sort": "{key}", "dir": "asc"' in html
+    assert 'name="sort" value="name"' in html
+    assert 'name="dir" value="asc"' in html
+
+
+async def test_table_partial_search_no_match_escaped(client: AsyncClient):
+    await create_bill(client)
+    html = (await client.get("/bills/table", params={"q": "<script>x"})).text
+    assert "No bills match" in html
+    assert "&lt;script&gt;x" in html
+    assert "<script>x" not in html
+
+
+async def test_table_partial_keeps_status_filter(client: AsyncClient):
+    await create_bill(client, {"name": "Late One", "status": "overdue"})
+    await create_bill(client, {"name": "Fine One", "status": "upcoming"})
+    html = (await client.get("/bills/table?status=overdue&sort=name")).text
+    assert "Late One" in html
+    assert "Fine One" not in html
+    html = (await client.get("/bills/table?status=paid")).text
+    assert "Late One" not in html
+
+
+async def test_table_partial_overdue_empty_state(client: AsyncClient):
+    await create_bill(client, {"status": "upcoming"})
+    html = (await client.get("/bills/table?status=overdue")).text
+    assert "No overdue bills — great work!" in html
+
+
+async def test_table_partial_archived(client: AsyncClient):
+    bill = await create_bill(client, {"name": "Old Gym"})
+    await create_bill(client, {"name": "Live Rent"})
+    resp = await client.post(f"/bills/{bill['id']}/archive")
+    assert resp.status_code in (200, 303)
+    html = (await client.get("/bills/table?archived=1&q=gym")).text
+    assert "Old Gym" in html
+    assert "Live Rent" not in html
+    assert "/unarchive" in html
+
+
+async def test_table_partial_invalid_sort_422(client: AsyncClient):
+    assert (await client.get("/bills/table?sort=bogus")).status_code == 422
+    assert (await client.get("/bills/table?dir=up")).status_code == 422

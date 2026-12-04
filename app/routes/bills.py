@@ -24,6 +24,34 @@ from app.views import templates
 web_router = APIRouter(tags=["bills-web"])
 
 
+async def _table_context(
+    db: AsyncDatabase,
+    status: str | None,
+    archived: bool,
+    q: str | None,
+    sort: BillSortKey,
+    sort_dir: SortDir,
+) -> dict:
+    bills = await bill_service.get_all_bills(db, status=status, archived=archived)
+    bills = bill_service.sort_and_filter(
+        bills, q=q, sort=sort, dir=sort_dir, paid_view=(status == "paid")
+    )
+    any_exist = (
+        await bill_service.any_bills_exist(db)
+        if status == "overdue" and not bills and not archived
+        else None
+    )
+    return {
+        "bills": bills,
+        "active_status": status,
+        "any_bills_exist": any_exist,
+        "archived_view": archived,
+        "q": (q or "").strip(),
+        "sort": sort.value,
+        "sort_dir": sort_dir.value,
+    }
+
+
 @web_router.get("/bills", response_class=HTMLResponse)
 async def bills_list(
     request: Request,
@@ -31,23 +59,26 @@ async def bills_list(
     archived: bool = False,
     db: AsyncDatabase = Depends(get_database),
 ):
-    bills = await bill_service.get_all_bills(db, status=status, archived=archived)
-    any_exist = (
-        await bill_service.any_bills_exist(db)
-        if status == "overdue" and not bills and not archived
-        else None
+    ctx = await _table_context(db, status, archived, None, BillSortKey.due, SortDir.asc)
+    response = templates.TemplateResponse(
+        request, "bills/list.html", {**ctx, "statuses": BillStatus}
     )
-    return templates.TemplateResponse(
-        request,
-        "bills/list.html",
-        {
-            "bills": bills,
-            "active_status": status,
-            "statuses": BillStatus,
-            "any_bills_exist": any_exist,
-            "archived_view": archived,
-        },
-    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@web_router.get("/bills/table", response_class=HTMLResponse)
+async def bills_table(
+    request: Request,
+    q: str | None = None,
+    sort: BillSortKey = BillSortKey.due,
+    dir: SortDir = SortDir.asc,
+    status: str | None = None,
+    archived: bool = False,
+    db: AsyncDatabase = Depends(get_database),
+):
+    ctx = await _table_context(db, status, archived, q, sort, dir)
+    return templates.TemplateResponse(request, "bills/_table.html", ctx)
 
 
 @web_router.get("/bills/new", response_class=HTMLResponse)
