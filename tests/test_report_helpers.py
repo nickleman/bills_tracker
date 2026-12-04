@@ -6,9 +6,9 @@ from app.services.report_service import (
     average_of_last,
     change_pct,
     horizon_end,
+    month_end,
     month_starts,
     project_occurrences,
-    month_end,
     resolve_range,
     week_starts,
 )
