@@ -107,3 +107,37 @@ async def test_default_bill_id_no_payments_falls_back_to_name(client):
     first = await make_bill(db, name="alpha")
     await make_bill(db, name="Old", archived_at=datetime(2026, 1, 1))
     assert await report_service.default_bill_id(db) == first
+
+
+async def test_rows_sorts_differ_from_name_order(client):
+    db = get_database()
+    # name: Aaa Bbb Ccc Ddd Eee
+    spec = {
+        "Aaa": (100, 120),  # +20%
+        "Bbb": (100, 50),  # -50%
+        "Ccc": (0, 500),  # no prior -> change None, biggest spender
+        "Ddd": (100, 120),  # +20% (ties Aaa)
+        "Eee": (100, 100),  # 0%
+    }
+    for name, (prior, trailing) in spec.items():
+        bid = await make_bill(db, name=name)
+        if prior:
+            await make_payment(db, bid, datetime(2025, 6, 1), prior)
+        await make_payment(db, bid, datetime(2026, 6, 1), trailing)
+    rows = await report_service.get_bill_rows(db, T, sort="change")
+    assert names(rows) == ["Bbb", "Aaa", "Ddd", "Eee", "Ccc"]
+    assert [r.change_pct for r in rows] == [-50, 20, 20, 0, None]
+    rows = await report_service.get_bill_rows(db, T, sort="spend")
+    assert names(rows) == ["Ccc", "Aaa", "Ddd", "Eee", "Bbb"]
+
+
+async def test_detail_highest_lowest_ties_pick_earliest(client):
+    db = get_database()
+    bid = await make_bill(db, name="Tie")
+    for d, amt in ((date(2026, 3, 1), 80), (date(2026, 1, 1), 80), (date(2026, 2, 1), 40),
+                   (date(2026, 4, 1), 40)):  # fmt: skip
+        await make_payment(db, bid, datetime(d.year, d.month, d.day), amt)
+    d = await report_service.get_bill_detail(db, bid, date(2026, 1, 1), T, T)
+    assert d is not None
+    assert d.highest == PaymentPoint(date=date(2026, 1, 1), amount=80)
+    assert d.lowest == PaymentPoint(date=date(2026, 2, 1), amount=40)
