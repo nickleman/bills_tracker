@@ -10,6 +10,9 @@
   <div class="flex items-start justify-between mb-4">
     <div>
       <h1 class="text-2xl font-bold text-slate-800">{{ bill.name }}</h1>
+      {% if bill.archived_at %}
+      <span class="inline-block bg-slate-100 text-slate-600 text-xs px-2 py-0.5 rounded-full font-medium mt-1">Archived {{ bill.archived_at | date_fmt }}</span>
+      {% endif %}
       <p class="text-sm text-slate-500 mt-0.5">{{ bill.category.value | capitalize }}</p>
     </div>
     <div class="flex items-center gap-2">
@@ -21,6 +24,23 @@
         </svg>
         Edit
       </a>
+      {% if bill.archived_at %}
+      <form method="post" action="/bills/{{ bill.id }}/unarchive">
+        <button type="submit"
+                class="flex items-center gap-1.5 text-sm bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200 transition">
+          Unarchive
+        </button>
+      </form>
+      {% else %}
+      <form method="post" action="/bills/{{ bill.id }}/archive"
+            onsubmit="return confirm('Archive this bill?')">
+        <button type="submit"
+                class="flex items-center gap-1.5 text-sm bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200 transition">
+          Archive
+        </button>
+      </form>
+      {% endif %}
+      {% if not has_payments %}
       <form method="post" action="/bills/{{ bill.id }}/delete"
             onsubmit="return confirm('Delete this bill?')">
         <button type="submit"
@@ -32,6 +52,7 @@
           Delete
         </button>
       </form>
+      {% endif %}
     </div>
   </div>
 

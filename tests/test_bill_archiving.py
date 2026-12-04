@@ -240,3 +240,82 @@ class TestArchiveApi:
         assert resp.json()["archived_at"] is None
         got = await client.get(f"/api/v1/bills/{bill['id']}")
         assert got.json()["archived_at"] is None
+
+
+class TestArchiveWeb:
+    async def test_web_archive_redirects_to_bills(self, client: AsyncClient):
+        bill = await create_bill(client)
+        resp = await client.post(f"/bills/{bill['id']}/archive")
+        assert resp.status_code == 303
+        assert resp.headers["location"] == "/bills"
+        archived = await bill_service.get_bill(get_database(), bill["id"])
+        assert archived is not None and archived.archived_at is not None
+
+    async def test_web_unarchive_redirects_to_detail(self, client: AsyncClient):
+        bill = await create_bill(client)
+        await client.post(f"/bills/{bill['id']}/archive")
+        resp = await client.post(f"/bills/{bill['id']}/unarchive")
+        assert resp.status_code == 303
+        assert resp.headers["location"] == f"/bills/{bill['id']}"
+        restored = await bill_service.get_bill(get_database(), bill["id"])
+        assert restored is not None and restored.archived_at is None
+
+    async def test_web_archive_unknown_404(self, client: AsyncClient):
+        missing = str(ObjectId())
+        assert (await client.post(f"/bills/{missing}/archive")).status_code == 404
+        assert (await client.post(f"/bills/{missing}/unarchive")).status_code == 404
+
+    async def test_bills_list_hides_archived(self, client: AsyncClient):
+        bill = await create_bill(client, {"name": "Hidden Gym"})
+        await client.post(f"/bills/{bill['id']}/archive")
+        assert "Hidden Gym" not in (await client.get("/bills")).text
+        assert "Hidden Gym" in (await client.get("/bills?archived=1")).text
+
+    async def test_bills_list_shows_archive_not_delete_button(self, client: AsyncClient):
+        bill = await create_bill(client)
+        text = (await client.get("/bills")).text
+        assert f"/bills/{bill['id']}/archive" in text
+        assert f"/bills/{bill['id']}/delete" not in text
+
+    async def test_archived_list_shows_unarchive(self, client: AsyncClient):
+        bill = await create_bill(client)
+        await client.post(f"/bills/{bill['id']}/archive")
+        text = (await client.get("/bills?archived=1")).text
+        assert f"/bills/{bill['id']}/unarchive" in text
+
+    async def test_detail_shows_delete_only_without_payments(self, client: AsyncClient):
+        bill = await create_bill(client)
+        url = f"/bills/{bill['id']}/delete"
+        assert url in (await client.get(f"/bills/{bill['id']}")).text
+        await pay_bill(client, bill["id"], soon(-1))
+        assert url not in (await client.get(f"/bills/{bill['id']}")).text
+
+    async def test_detail_archived_shows_badge_and_unarchive(self, client: AsyncClient):
+        bill = await create_bill(client)
+        await client.post(f"/bills/{bill['id']}/archive")
+        text = (await client.get(f"/bills/{bill['id']}")).text
+        assert "Archived" in text
+        assert f"/bills/{bill['id']}/unarchive" in text
+        assert f'/bills/{bill["id"]}/archive"' not in text
+
+    async def test_web_delete_with_payments_409(self, client: AsyncClient):
+        bill = await create_bill(client)
+        await pay_bill(client, bill["id"], soon(-1))
+        resp = await client.post(f"/bills/{bill['id']}/delete")
+        assert resp.status_code == 409
+
+    async def test_web_delete_unknown_404(self, client: AsyncClient):
+        resp = await client.post(f"/bills/{ObjectId()}/delete")
+        assert resp.status_code == 404
+
+    async def test_payment_form_dropdown_excludes_archived(self, client: AsyncClient):
+        bill = await create_bill(client, {"name": "Hidden Gym"})
+        await client.post(f"/bills/{bill['id']}/archive")
+        assert "Hidden Gym" not in (await client.get("/payments/new")).text
+
+    async def test_web_delete_without_payments_redirects(self, client: AsyncClient):
+        bill = await create_bill(client)
+        resp = await client.post(f"/bills/{bill['id']}/delete")
+        assert resp.status_code == 303
+        assert resp.headers["location"] == "/bills"
+        assert await bill_service.get_bill(get_database(), bill["id"]) is None
