@@ -1,18 +1,20 @@
 from datetime import datetime
-from enum import Enum
-from pydantic import BaseModel, Field, field_validator
+from enum import StrEnum
+
 from dateutil.relativedelta import relativedelta
+from pydantic import BaseModel, Field, field_validator
+
 from app.models.base import PyObjectId
 from app.models.payment import PaymentMethod
 
 
-class BillStatus(str, Enum):
+class BillStatus(StrEnum):
     upcoming = "upcoming"
     paid = "paid"
     overdue = "overdue"
 
 
-class BillSortKey(str, Enum):
+class BillSortKey(StrEnum):
     name = "name"
     category = "category"
     due = "due"
@@ -20,12 +22,12 @@ class BillSortKey(str, Enum):
     status = "status"
 
 
-class SortDir(str, Enum):
+class SortDir(StrEnum):
     asc = "asc"
     desc = "desc"
 
 
-class BillFrequency(str, Enum):
+class BillFrequency(StrEnum):
     weekly = "weekly"
     monthly = "monthly"
     quarterly = "quarterly"
@@ -35,12 +37,18 @@ class BillFrequency(str, Enum):
 
     def as_delta(self) -> relativedelta:
         match self:
-            case BillFrequency.weekly:    return relativedelta(weeks=1)
-            case BillFrequency.monthly:   return relativedelta(months=1)
-            case BillFrequency.quarterly: return relativedelta(months=3)
-            case BillFrequency.biannual:  return relativedelta(months=6)
-            case BillFrequency.yearly:    return relativedelta(years=1)
-            case BillFrequency.biennial:  return relativedelta(years=2)
+            case BillFrequency.weekly:
+                return relativedelta(weeks=1)
+            case BillFrequency.monthly:
+                return relativedelta(months=1)
+            case BillFrequency.quarterly:
+                return relativedelta(months=3)
+            case BillFrequency.biannual:
+                return relativedelta(months=6)
+            case BillFrequency.yearly:
+                return relativedelta(years=1)
+            case BillFrequency.biennial:
+                return relativedelta(years=2)
 
 
 class BillBase(BaseModel):
@@ -52,7 +60,9 @@ class BillBase(BaseModel):
     recurring: bool = Field(False, description="Whether the bill repeats")
     frequency: BillFrequency | None = Field(None, description="Recurrence frequency")
     autopay: bool = Field(False, description="Whether this bill is paid automatically")
-    autopay_method: PaymentMethod | None = Field(None, description="Payment method used for autopay")
+    autopay_method: PaymentMethod | None = Field(
+        None, description="Payment method used for autopay"
+    )
     notes: str | None = Field(None, max_length=500, description="Optional notes")
 
     @field_validator("frequency")

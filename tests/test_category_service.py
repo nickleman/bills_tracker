@@ -9,8 +9,16 @@ from app.services import category_service as svc
 from app.services.category_service import CategoryError
 
 SEED_NAMES = [
-    "Credit Card", "Education", "Insurance", "Loan", "Medical",
-    "Rent", "Subscription", "Taxes", "Utilities", "Other",
+    "Credit Card",
+    "Education",
+    "Insurance",
+    "Loan",
+    "Medical",
+    "Rent",
+    "Subscription",
+    "Taxes",
+    "Utilities",
+    "Other",
 ]
 
 
@@ -176,11 +184,13 @@ async def test_update_rename_and_color(client):
 
 async def test_merge(client):
     db = get_database()
-    await db.bills.insert_many([
-        _bill("taxes"),
-        _bill("taxes", archived_at=datetime.now(UTC)),
-        _bill("rent"),
-    ])
+    await db.bills.insert_many(
+        [
+            _bill("taxes"),
+            _bill("taxes", archived_at=datetime.now(UTC)),
+            _bill("rent"),
+        ]
+    )
     assert await svc.merge_category(db, "taxes", "other") == 2
     assert await db.bills.count_documents({"category": "other"}) == 2
     assert await svc.get_category(db, "taxes") is None
@@ -216,11 +226,13 @@ async def test_delete(client):
 
 async def test_bill_counts(client):
     db = get_database()
-    await db.bills.insert_many([
-        _bill("rent"),
-        _bill("rent", archived_at=datetime.now(UTC)),
-        _bill("loan"),
-    ])
+    await db.bills.insert_many(
+        [
+            _bill("rent"),
+            _bill("rent", archived_at=datetime.now(UTC)),
+            _bill("loan"),
+        ]
+    )
     assert await svc.bill_counts(db) == {"rent": 2, "loan": 1}
 
 

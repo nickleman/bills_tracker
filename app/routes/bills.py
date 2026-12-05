@@ -1,4 +1,5 @@
 from datetime import datetime
+
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import ValidationError
@@ -133,7 +134,11 @@ async def bills_create(
     is_recurring = recurring == "on"
     is_autopay = autopay == "on"
     freq = BillFrequency(frequency) if frequency in [f.value for f in BillFrequency] else None
-    ap_method = PaymentMethod(autopay_method) if is_autopay and autopay_method in [m.value for m in PaymentMethod] else None
+    ap_method = (
+        PaymentMethod(autopay_method)
+        if is_autopay and autopay_method in [m.value for m in PaymentMethod]
+        else None
+    )
 
     try:
         bill_data = BillCreate(
@@ -226,7 +231,11 @@ async def bills_update(
 
     is_autopay = autopay == "on"
     freq = BillFrequency(frequency) if frequency in [f.value for f in BillFrequency] else None
-    ap_method = PaymentMethod(autopay_method) if is_autopay and autopay_method in [m.value for m in PaymentMethod] else None
+    ap_method = (
+        PaymentMethod(autopay_method)
+        if is_autopay and autopay_method in [m.value for m in PaymentMethod]
+        else None
+    )
 
     update_data = BillUpdate(
         name=name,

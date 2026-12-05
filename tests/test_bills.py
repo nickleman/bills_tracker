@@ -1,4 +1,5 @@
-import pytest
+from datetime import UTC
+
 from httpx import AsyncClient
 
 BILL_PAYLOAD = {
@@ -61,7 +62,9 @@ class TestListBills:
 
     async def test_filters_by_status(self, client: AsyncClient):
         await create_bill(client, {"status": "upcoming"})
-        await create_bill(client, {"name": "Rent", "amount": 1200, "status": "paid", "frequency": "monthly"})
+        await create_bill(
+            client, {"name": "Rent", "amount": 1200, "status": "paid", "frequency": "monthly"}
+        )
         resp = await client.get("/api/v1/bills?status=paid")
         assert resp.status_code == 200
         data = resp.json()
@@ -69,22 +72,29 @@ class TestListBills:
         assert data[0]["status"] == "paid"
 
     async def test_paid_filter_includes_recurring_paid_this_cycle(self, client: AsyncClient):
-        from datetime import datetime, timedelta, timezone
+        from datetime import datetime, timedelta
+
         # Create a recurring bill due in 3 days
-        due = (datetime.now(timezone.utc) + timedelta(days=3)).replace(microsecond=0)
-        bill = await create_bill(client, {
-            "due_date": due.isoformat(),
-            "status": "upcoming",
-            "recurring": True,
-            "frequency": "monthly",
-        })
+        due = (datetime.now(UTC) + timedelta(days=3)).replace(microsecond=0)
+        bill = await create_bill(
+            client,
+            {
+                "due_date": due.isoformat(),
+                "status": "upcoming",
+                "recurring": True,
+                "frequency": "monthly",
+            },
+        )
         # Pay it — due date advances, status stays "upcoming"
-        await client.post("/api/v1/payments", json={
-            "bill_id": bill["id"],
-            "amount_paid": 150.00,
-            "paid_date": (due - timedelta(days=1)).isoformat(),
-            "payment_method": "bank_transfer",
-        })
+        await client.post(
+            "/api/v1/payments",
+            json={
+                "bill_id": bill["id"],
+                "amount_paid": 150.00,
+                "paid_date": (due - timedelta(days=1)).isoformat(),
+                "payment_method": "bank_transfer",
+            },
+        )
         resp = await client.get("/api/v1/bills?status=paid")
         assert resp.status_code == 200
         ids = [b["id"] for b in resp.json()]

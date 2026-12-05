@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from httpx import AsyncClient
 
@@ -24,7 +24,7 @@ async def _count(db) -> int:
 
 
 async def _bill(db, category: str, name: str = "B") -> str:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     due = now.replace(tzinfo=None) + timedelta(days=2)  # inside the dashboard window
     r = await db.bills.insert_one(
         {

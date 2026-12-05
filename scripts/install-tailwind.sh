@@ -5,7 +5,7 @@
 
 set -eu
 
-TAILWIND_VERSION="v4.1.0"
+TAILWIND_VERSION="v4.3.5"
 TARGET="bin/tailwindcss"
 URL="https://github.com/tailwindlabs/tailwindcss/releases/download/${TAILWIND_VERSION}/tailwindcss-linux-x64"
 

@@ -1,0 +1,31 @@
+# Install once per clone: uv run pre-commit install
+# Hooks run the tool versions pinned in uv.lock, so local runs and CI agree.
+minimum_pre_commit_version: "4.4.0"
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --frozen ruff format
+        language: unsupported
+        types_or: [python, pyi]
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --frozen ruff check --fix --exit-non-zero-on-fix
+        language: unsupported
+        types_or: [python, pyi]
+      - id: ty
+        name: ty check
+        entry: uv run --frozen ty check
+        language: unsupported
+        types_or: [python, pyi]
+        pass_filenames: false
+      - id: tailwind
+        # Rebuilds app/static/css/site.css; fails the commit if it changed
+        # so the rebuilt file can be staged.
+        name: tailwind css build
+        entry: sh -c './scripts/install-tailwind.sh >/dev/null && ./scripts/build-css.sh'
+        language: unsupported
+        files: ^(assets/css/|app/templates/|app/static/js/|app/static/css/site\.css$|scripts/(build-css|install-tailwind)\.sh$)
+        exclude: ^app/static/js/vendor/
+        pass_filenames: false

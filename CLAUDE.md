@@ -36,6 +36,13 @@ ruff format .
 ty check
 ```
 
+**Pre-commit hooks** (ruff format, ruff check, ty, Tailwind rebuild of `app/static/css/site.css`), installed once per clone:
+```bash
+uv run pre-commit install
+uv run pre-commit run --all-files   # what CI runs
+```
+CI (`.github/workflows/ci.yml`) runs the same hooks plus pytest against a MongoDB service on Python 3.11 and 3.14.
+
 **Production (Gunicorn + Uvicorn workers):**
 ```bash
 gunicorn -c gunicorn.conf.py app.main:app
