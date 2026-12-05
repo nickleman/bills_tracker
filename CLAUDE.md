@@ -36,7 +36,7 @@ ruff format .
 ty check
 ```
 
-**Pre-commit hooks** (ruff format, ruff check, ty, Tailwind rebuild of `app/static/css/site.css`), installed once per clone:
+**Pre-commit hooks** (ruff format, ruff check, ty, Tailwind rebuild of `app/static/css/site.css`, and `node --test` for the JS unit tests in `tests/js/`; requires node), installed once per clone:
 ```bash
 uv run pre-commit install
 uv run pre-commit run --all-files   # what CI runs

@@ -29,3 +29,9 @@ repos:
         files: ^(assets/css/|app/templates/|app/static/js/|app/static/css/site\.css$|scripts/(build-css|install-tailwind)\.sh$)
         exclude: ^app/static/js/vendor/
         pass_filenames: false
+      - id: node-test
+        name: node --test (trend math)
+        entry: sh -c 'node --test tests/js/*.test.cjs'
+        language: unsupported
+        files: ^(app/static/js/trend\.js|tests/js/)
+        pass_filenames: false
