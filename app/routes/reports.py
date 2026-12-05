@@ -75,6 +75,8 @@ async def range_context(
 ) -> dict[str, Any]:
     """Template context shared by every page with the range pills."""
     options = await report_service.month_options(db, today)
+    if rng.start_month and rng.start_month < options[0]:
+        options = report_service.month_starts(rng.start_month, options[-1])
     values = [f"{m:%Y-%m}" for m in options]
     if rng.start_month and rng.end_month:
         sel_from, sel_to = f"{rng.start_month:%Y-%m}", f"{rng.end_month:%Y-%m}"

@@ -112,3 +112,20 @@ async def test_bills_list_keeps_custom_range(client, fixed_today):  # noqa: F811
     assert _custom_pill_active(r.text)
     assert 'hx-swap-oob="true"' in r.text
     assert re.search(r'<form[^>]*action="/reports/bills"', r.text)
+
+
+async def test_custom_options_extend_to_applied_from(client, fixed_today):  # noqa: F811
+    db = get_database()
+    await make_payment(db, await make_bill(db), datetime(2026, 6, 5), 10)
+    r = await client.get("/reports?range=custom&from=2025-01&to=2025-03")
+    assert 'value="2025-01" selected' in r.text
+    assert 'value="2025-03" selected' in r.text
+    labels = re.findall(r"<option[^>]*>\s*(\w{3} \d{4})\s*</option>", r.text)
+    assert labels[0] == "Jan 2025"
+    assert labels[len(labels) // 2 - 1] == "Dec 2026"
+
+
+async def test_custom_form_closed_by_default(client, fixed_today):  # noqa: F811
+    r = await client.get(CUSTOM)
+    assert re.search(r"<details[^>]*>", r.text)
+    assert not re.search(r"<details[^>]*\bopen\b", r.text)

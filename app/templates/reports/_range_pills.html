@@ -8,7 +8,7 @@
      {% if key == range_key %}aria-current="true"{% endif %}
      class="text-xs font-medium px-3 py-1.5 rounded-full border transition {{ pill_on if key == range_key else pill_off }}">{{ label }}</a>
   {% endfor %}
-  <details class="relative" {% if range_key == "custom" %}open{% endif %}>
+  <details class="relative">
     <summary {% if range_key == "custom" %}aria-current="true"{% endif %}
              class="list-none cursor-pointer text-xs font-medium px-3 py-1.5 rounded-full border transition {{ pill_on if range_key == "custom" else pill_off }}">{{ range_labels["custom"] }}</summary>
     <form method="get" action="{{ range_action }}"
