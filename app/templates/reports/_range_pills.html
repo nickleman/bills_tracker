@@ -1,9 +1,31 @@
 {% set pill_params = params if params is defined else request.query_params %}
-<div id="range-pills" {% if oob %}hx-swap-oob="true" {% endif %}class="flex flex-wrap gap-2" role="group" aria-label="Date range">
-  {% for key, label in range_labels.items() %}
-  <a href="{{ query_with(pill_params, range=key) }}"
+{% set base_params = dict(pill_params.items() | rejectattr(0, 'in', ['range', 'from', 'to']) | list) %}
+{% set pill_on = "bg-green-700 text-white border-green-700" %}
+{% set pill_off = "bg-white text-slate-600 border-slate-200 hover:bg-slate-100" %}
+<div id="range-pills" {% if oob %}hx-swap-oob="true" {% endif %}class="flex flex-wrap items-start gap-2" role="group" aria-label="Date range">
+  {% for key, label in range_labels.items() if key != "custom" %}
+  <a href="{{ query_with(base_params, range=key) }}"
      {% if key == range_key %}aria-current="true"{% endif %}
-     class="text-xs font-medium px-3 py-1.5 rounded-full border transition
-            {% if key == range_key %}bg-green-700 text-white border-green-700{% else %}bg-white text-slate-600 border-slate-200 hover:bg-slate-100{% endif %}">{{ label }}</a>
+     class="text-xs font-medium px-3 py-1.5 rounded-full border transition {{ pill_on if key == range_key else pill_off }}">{{ label }}</a>
   {% endfor %}
+  <details class="relative" {% if range_key == "custom" %}open{% endif %}>
+    <summary {% if range_key == "custom" %}aria-current="true"{% endif %}
+             class="list-none cursor-pointer text-xs font-medium px-3 py-1.5 rounded-full border transition {{ pill_on if range_key == "custom" else pill_off }}">{{ range_labels["custom"] }}</summary>
+    <form method="get" action="{{ range_action }}"
+          class="absolute right-0 z-10 mt-2 flex items-end gap-2 bg-white border border-slate-200 rounded-xl shadow-md p-3">
+      <input type="hidden" name="range" value="custom">
+      {% for k, v in base_params.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+      <label class="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">From
+        <select name="from" class="text-[13px] normal-case font-normal px-2 py-1.5 border border-slate-300 rounded-lg text-slate-800 bg-white">
+          {% for value, mlabel in month_options %}<option value="{{ value }}" {% if value == custom_from %}selected{% endif %}>{{ mlabel }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">To
+        <select name="to" class="text-[13px] normal-case font-normal px-2 py-1.5 border border-slate-300 rounded-lg text-slate-800 bg-white">
+          {% for value, mlabel in month_options %}<option value="{{ value }}" {% if value == custom_to %}selected{% endif %}>{{ mlabel }}</option>{% endfor %}
+        </select>
+      </label>
+      <button type="submit" class="text-xs font-medium px-3 py-2 rounded-lg bg-green-700 text-white hover:bg-green-800">Apply</button>
+    </form>
+  </details>
 </div>

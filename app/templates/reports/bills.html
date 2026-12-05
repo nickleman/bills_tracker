@@ -14,6 +14,10 @@
           hx-trigger="input changed delay:200ms, change" hx-on::submit="event.preventDefault()">
       <input type="hidden" name="bill" value="{{ selected_id }}">
       <input type="hidden" name="range" value="{{ range_key }}">
+      {% if range_key == "custom" %}
+      <input type="hidden" name="from" value="{{ custom_from }}">
+      <input type="hidden" name="to" value="{{ custom_to }}">
+      {% endif %}
       <label class="block">
         <span class="sr-only">Search bills</span>
         <input type="search" name="q" value="{{ q }}" placeholder="Search bills…"

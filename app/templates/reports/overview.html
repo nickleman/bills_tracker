@@ -31,9 +31,9 @@
   {% set total_title = "Monthly spend" %}{% set total_height = "h-64" %}
   {% include "reports/_monthly_total.html" %}
 
-  {{ chart_card("Spend by category", range_phrase, "category-bars", "chart-categories", "report-summary", "Spend by category, " ~ (range_phrase | lower)) }}
+  {{ chart_card("Spend by category", range_phrase, "category-bars", "chart-categories", "report-summary", "Spend by category, " ~ (range_phrase if range_key == "custom" else range_phrase | lower)) }}
   {{ chart_card("Weekly totals", "Last 12 weeks", "weekly", "chart-weekly", "report-summary", "Weekly payment totals for the last 12 weeks") }}
-  {{ chart_card("Payment methods", "Number of payments, " ~ (range_phrase | lower), "methods", "chart-methods", "report-summary", "Payments by method, " ~ (range_phrase | lower)) }}
+  {{ chart_card("Payment methods", "Number of payments, " ~ (range_phrase if range_key == "custom" else range_phrase | lower), "methods", "chart-methods", "report-summary", "Payments by method, " ~ (range_phrase if range_key == "custom" else range_phrase | lower)) }}
 </div>
 
 <script type="application/json" id="report-summary">{{ summary | tojson }}</script>

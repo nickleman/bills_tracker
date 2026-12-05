@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Any, cast
+from typing import Any
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
@@ -25,8 +25,13 @@ def get_today() -> date:
 web_router = APIRouter(tags=["reports-web"])
 
 _ONE_YEAR = 365 * 24 * 60 * 60
-_RANGE_KEYS: tuple[str, ...] = report_service.PRESET_KEYS
-RANGE_LABELS: dict[str, str] = {"6m": "6 mo", "12m": "12 mo", "24m": "24 mo", "all": "All"}
+RANGE_LABELS: dict[str, str] = {
+    "6m": "6 mo",
+    "12m": "12 mo",
+    "24m": "24 mo",
+    "all": "All",
+    "custom": "Custom",
+}
 _RANGE_PHRASES: dict[str, str] = {
     "6m": "Last 6 months",
     "12m": "Last 12 months",
@@ -36,33 +41,65 @@ _RANGE_PHRASES: dict[str, str] = {
 
 
 async def page_range(
+    request: Request,
     range: RangeKey | None = Query(None),
+    from_: str | None = Query(None, alias="from"),
+    to: str | None = Query(None),
     reports_range: str | None = Cookie(None),
-) -> RangeKey:
-    """Resolve the page range: query value, else a valid cookie, else 12m."""
+    today: date = Depends(get_today),
+) -> ReportRange:
+    """Resolve the page range: query, else a valid cookie, else 12m."""
     if range is not None:
-        if range == "custom":  # web custom range arrives with the pill/form (next task)
-            raise HTTPException(status_code=422, detail="Custom range is not supported here")
-        return range
-    if reports_range in _RANGE_KEYS:
-        return cast(RangeKey, reports_range)
-    return "12m"
+        try:
+            return report_service.make_range(range, from_, to, today)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return report_service.parse_cookie(reports_range, today) or ReportRange("12m")
 
 
-def remember_range(request: Request, response: Response, range_key: RangeKey) -> None:
+def remember_range(request: Request, response: Response, rng: ReportRange) -> None:
     """Persist the range in a cookie, but only when it was chosen via the query string."""
     if "range" in request.query_params:
-        response.set_cookie("reports_range", range_key, max_age=_ONE_YEAR, samesite="lax")
+        response.set_cookie("reports_range", rng.cookie_value(), max_age=_ONE_YEAR, samesite="lax")
+
+
+def range_phrase(rng: ReportRange) -> str:
+    if rng.key == "custom" and rng.start_month and rng.end_month:
+        start, end = f"{rng.start_month:%b %Y}", f"{rng.end_month:%b %Y}"
+        return start if start == end else f"{start} \u2013 {end}"
+    return _RANGE_PHRASES[rng.key]
+
+
+async def range_context(
+    db: AsyncDatabase, rng: ReportRange, today: date, action: str
+) -> dict[str, Any]:
+    """Template context shared by every page with the range pills."""
+    options = await report_service.month_options(db, today)
+    values = [f"{m:%Y-%m}" for m in options]
+    if rng.start_month and rng.end_month:
+        sel_from, sel_to = f"{rng.start_month:%Y-%m}", f"{rng.end_month:%Y-%m}"
+    else:
+        sel_from, sel_to = values[max(len(values) - 6, 0)], values[-1]
+    return {
+        "range": rng,
+        "range_key": rng.key,
+        "range_labels": RANGE_LABELS,
+        "range_phrase": range_phrase(rng),
+        "range_action": action,
+        "month_options": [(v, f"{m:%b %Y}") for v, m in zip(values, options, strict=True)],
+        "custom_from": sel_from,
+        "custom_to": sel_to,
+    }
 
 
 @web_router.get("/reports", response_class=HTMLResponse)
 async def overview(
     request: Request,
-    range_key: RangeKey = Depends(page_range),
+    rng: ReportRange = Depends(page_range),
     db: AsyncDatabase = Depends(get_database),
     today: date = Depends(get_today),
 ) -> Response:
-    start, end = await report_service.get_range(db, ReportRange(range_key), today)
+    start, end = await report_service.get_range(db, rng, today)
     summary = await report_service.get_summary_report(db, start, end, today)
     monthly = await report_service.get_monthly_report(db, start, end, today)
     resp = templates.TemplateResponse(
@@ -77,36 +114,33 @@ async def overview(
             "last_month": summary.last_month,
             "projected_next_month": summary.projected_next_month,
             "monthly_average": summary.monthly_average,
-            "range_key": range_key,
-            "range_labels": RANGE_LABELS,
-            "range_phrase": _RANGE_PHRASES[range_key],
+            **await range_context(db, rng, today, "/reports"),
             "active_tab": "overview",
         },
     )
-    remember_range(request, resp, range_key)
+    remember_range(request, resp, rng)
     return resp
 
 
 @web_router.get("/reports/monthly", response_class=HTMLResponse)
 async def monthly_page(
     request: Request,
-    range_key: RangeKey = Depends(page_range),
+    rng: ReportRange = Depends(page_range),
     db: AsyncDatabase = Depends(get_database),
     today: date = Depends(get_today),
 ) -> Response:
-    start, end = await report_service.get_range(db, ReportRange(range_key), today)
+    start, end = await report_service.get_range(db, rng, today)
     monthly = await report_service.get_monthly_report(db, start, end, today)
     resp = templates.TemplateResponse(
         request,
         "reports/monthly.html",
         {
             "monthly": monthly.model_dump(mode="json"),
-            "range_key": range_key,
-            "range_labels": RANGE_LABELS,
+            **await range_context(db, rng, today, "/reports/monthly"),
             "active_tab": "monthly",
         },
     )
-    remember_range(request, resp, range_key)
+    remember_range(request, resp, rng)
     return resp
 
 
@@ -141,7 +175,7 @@ async def _list_context(
     sort: BillSort,
     archived: bool,
     bill: str | None,
-    range_key: RangeKey,
+    rng: ReportRange,
 ) -> dict[str, Any]:
     category_key = await parse_category(db, category, strict=False)
     rows = await report_service.get_bill_rows(
@@ -158,8 +192,7 @@ async def _list_context(
         "active_count": sum(1 for r in rows if not r.archived),
         "selected_id": bill,
         "params": request.query_params,
-        "range_key": range_key,
-        "range_labels": RANGE_LABELS,
+        **await range_context(db, rng, today, "/reports/bills"),
     }
 
 
@@ -171,15 +204,15 @@ async def bills_page(
     category: str | None = None,
     sort: BillSort = "name",
     archived: bool = False,
-    range_key: RangeKey = Depends(page_range),
+    rng: ReportRange = Depends(page_range),
     db: AsyncDatabase = Depends(get_database),
     today: date = Depends(get_today),
 ) -> Response:
-    ctx = await _list_context(request, db, today, q, category, sort, archived, bill, range_key)
+    ctx = await _list_context(request, db, today, q, category, sort, archived, bill, rng)
     bill_id = bill or await report_service.default_bill_id(db)
     detail: BillDetail | None = None
     if bill_id is not None:
-        start, end = await report_service.get_range(db, ReportRange(range_key), today)
+        start, end = await report_service.get_range(db, rng, today)
         detail = await report_service.get_bill_detail(db, bill_id, start, end, today)
         if detail is None:
             raise HTTPException(status_code=404, detail="Bill not found")
@@ -188,7 +221,6 @@ async def bills_page(
             "selected_id": bill_id,
             "detail": detail,
             "detail_json": detail.model_dump(mode="json") if detail else None,
-            "range_labels": RANGE_LABELS,
             "active_tab": "bills",
             "categories": [(c.key, c.name) for c in await category_service.list_categories(db)],
             "q": clean_q(q) or "",
@@ -198,7 +230,7 @@ async def bills_page(
         }
     )
     resp = templates.TemplateResponse(request, "reports/bills.html", ctx)
-    remember_range(request, resp, range_key)
+    remember_range(request, resp, rng)
     return resp
 
 
@@ -210,11 +242,11 @@ async def bills_list(
     category: str | None = None,
     sort: BillSort = "name",
     archived: bool = False,
-    range_key: RangeKey = Depends(page_range),
+    rng: ReportRange = Depends(page_range),
     db: AsyncDatabase = Depends(get_database),
     today: date = Depends(get_today),
 ) -> Response:
-    ctx = await _list_context(request, db, today, q, category, sort, archived, bill, range_key)
+    ctx = await _list_context(request, db, today, q, category, sort, archived, bill, rng)
     ctx["oob"] = True
     resp = templates.TemplateResponse(request, "reports/_bill_list.html", ctx)
     pushed = {k: v for k, v in request.query_params.items() if v != ""}

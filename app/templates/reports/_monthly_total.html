@@ -12,7 +12,7 @@
   </div>
   <div class="relative {{ total_height }}">
     <canvas id="chart-monthly-total" data-chart="monthly-total" data-source="report-monthly" role="img"
-            aria-label="Monthly spend, {{ monthly.months[0].label }} to {{ monthly.months[-1].label }}: {{ current.paid | currency }} paid this month, {{ upcoming.projected | currency }} projected next month"></canvas>
+            aria-label="Monthly spend, {{ monthly.months[0].label }} to {{ monthly.months[-1].label }}{% if current %}: {{ current.paid | currency }} paid this month{% if upcoming %}, {{ upcoming.projected | currency }} projected next month{% endif %}{% endif %}"></canvas>
   </div>
   <p class="text-xs text-slate-500">Variable bills are projected from the average of their last 3 payments.</p>
 </section>
