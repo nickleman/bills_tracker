@@ -3,6 +3,7 @@ from datetime import date
 from dateutil.relativedelta import relativedelta
 
 from app.services.report_service import (
+    ReportRange,
     average_of_last,
     change_pct,
     horizon_end,
@@ -24,11 +25,14 @@ def test_month_end() -> None:
 
 
 def test_resolve_range():
-    assert resolve_range("12m", T, None) == (date(2026, 1, 1), date(2026, 12, 31))
-    assert resolve_range("6m", T, None) == (date(2026, 7, 1), date(2026, 12, 31))
-    assert resolve_range("24m", T, None) == (date(2025, 1, 1), date(2026, 12, 31))
-    assert resolve_range("all", T, date(2024, 3, 15)) == (date(2024, 3, 1), date(2026, 12, 31))
-    assert resolve_range("all", T, None) == (date(2026, 12, 1), date(2026, 12, 31))
+    assert resolve_range(ReportRange("12m"), T, None) == (date(2026, 1, 1), date(2026, 12, 31))
+    assert resolve_range(ReportRange("6m"), T, None) == (date(2026, 7, 1), date(2026, 12, 31))
+    assert resolve_range(ReportRange("24m"), T, None) == (date(2025, 1, 1), date(2026, 12, 31))
+    assert resolve_range(ReportRange("all"), T, date(2024, 3, 15)) == (
+        date(2024, 3, 1),
+        date(2026, 12, 31),
+    )
+    assert resolve_range(ReportRange("all"), T, None) == (date(2026, 12, 1), date(2026, 12, 31))
 
 
 def test_month_starts_spans_year():

@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Any, cast, get_args
+from typing import Any, cast
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
@@ -14,7 +14,7 @@ from app.models.report import (
     SummaryReport,
 )
 from app.services import category_service, report_service
-from app.services.report_service import RangeKey
+from app.services.report_service import RangeKey, ReportRange
 from app.views import query_with, templates
 
 
@@ -25,7 +25,7 @@ def get_today() -> date:
 web_router = APIRouter(tags=["reports-web"])
 
 _ONE_YEAR = 365 * 24 * 60 * 60
-_RANGE_KEYS: tuple[str, ...] = get_args(RangeKey)
+_RANGE_KEYS: tuple[str, ...] = report_service.PRESET_KEYS
 RANGE_LABELS: dict[str, str] = {"6m": "6 mo", "12m": "12 mo", "24m": "24 mo", "all": "All"}
 _RANGE_PHRASES: dict[str, str] = {
     "6m": "Last 6 months",
@@ -41,6 +41,8 @@ async def page_range(
 ) -> RangeKey:
     """Resolve the page range: query value, else a valid cookie, else 12m."""
     if range is not None:
+        if range == "custom":  # web custom range arrives with the pill/form (next task)
+            raise HTTPException(status_code=422, detail="Custom range is not supported here")
         return range
     if reports_range in _RANGE_KEYS:
         return cast(RangeKey, reports_range)
@@ -60,7 +62,7 @@ async def overview(
     db: AsyncDatabase = Depends(get_database),
     today: date = Depends(get_today),
 ) -> Response:
-    start, end = await report_service.get_range(db, range_key, today)
+    start, end = await report_service.get_range(db, ReportRange(range_key), today)
     summary = await report_service.get_summary_report(db, start, end, today)
     monthly = await report_service.get_monthly_report(db, start, end, today)
     resp = templates.TemplateResponse(
@@ -92,7 +94,7 @@ async def monthly_page(
     db: AsyncDatabase = Depends(get_database),
     today: date = Depends(get_today),
 ) -> Response:
-    start, end = await report_service.get_range(db, range_key, today)
+    start, end = await report_service.get_range(db, ReportRange(range_key), today)
     monthly = await report_service.get_monthly_report(db, start, end, today)
     resp = templates.TemplateResponse(
         request,
@@ -177,7 +179,7 @@ async def bills_page(
     bill_id = bill or await report_service.default_bill_id(db)
     detail: BillDetail | None = None
     if bill_id is not None:
-        start, end = await report_service.get_range(db, range_key, today)
+        start, end = await report_service.get_range(db, ReportRange(range_key), today)
         detail = await report_service.get_bill_detail(db, bill_id, start, end, today)
         if detail is None:
             raise HTTPException(status_code=404, detail="Bill not found")
@@ -225,23 +227,35 @@ async def bills_list(
 api_router = APIRouter(prefix="/reports", tags=["reports-api"])
 
 
+async def api_range(
+    range: RangeKey = Query("12m"),
+    from_: str | None = Query(None, alias="from"),
+    to: str | None = Query(None),
+    today: date = Depends(get_today),
+) -> ReportRange:
+    try:
+        return report_service.make_range(range, from_, to, today)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @api_router.get("/summary", response_model=SummaryReport)
 async def api_summary(
-    range: RangeKey = Query("12m"),
+    rng: ReportRange = Depends(api_range),
     db: AsyncDatabase = Depends(get_database),
     today: date = Depends(get_today),
 ) -> SummaryReport:
-    start, end = await report_service.get_range(db, range, today)
+    start, end = await report_service.get_range(db, rng, today)
     return await report_service.get_summary_report(db, start, end, today)
 
 
 @api_router.get("/monthly", response_model=MonthlyReport)
 async def api_monthly(
-    range: RangeKey = Query("12m"),
+    rng: ReportRange = Depends(api_range),
     db: AsyncDatabase = Depends(get_database),
     today: date = Depends(get_today),
 ) -> MonthlyReport:
-    start, end = await report_service.get_range(db, range, today)
+    start, end = await report_service.get_range(db, rng, today)
     return await report_service.get_monthly_report(db, start, end, today)
 
 
@@ -267,11 +281,11 @@ async def api_bills(
 @api_router.get("/bills/{bill_id}", response_model=BillDetail)
 async def api_bill_detail(
     bill_id: str,
-    range: RangeKey = Query("12m"),
+    rng: ReportRange = Depends(api_range),
     db: AsyncDatabase = Depends(get_database),
     today: date = Depends(get_today),
 ) -> BillDetail:
-    start, end = await report_service.get_range(db, range, today)
+    start, end = await report_service.get_range(db, rng, today)
     detail = await report_service.get_bill_detail(db, bill_id, start, end, today)
     if detail is None:
         raise HTTPException(status_code=404, detail="Bill not found")

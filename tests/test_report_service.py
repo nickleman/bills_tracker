@@ -2,6 +2,7 @@ from datetime import date, datetime
 
 from app.database import get_database
 from app.services import report_service
+from app.services.report_service import ReportRange
 from tests.report_fixtures import make_bill, make_payment, seed_monthly
 
 T = date(2026, 12, 4)
@@ -58,8 +59,8 @@ async def test_summary_report(client):
 async def test_range_all_starts_at_earliest_payment(client):
     db = get_database()
     await seed_monthly(db)
-    assert await report_service.get_range(db, "all", T) == (date(2026, 6, 1), E)
-    assert await report_service.get_range(db, "6m", T) == (date(2026, 7, 1), E)
+    assert await report_service.get_range(db, ReportRange("all"), T) == (date(2026, 6, 1), E)
+    assert await report_service.get_range(db, ReportRange("6m"), T) == (date(2026, 7, 1), E)
 
 
 async def test_range_boundaries(client):
@@ -84,7 +85,7 @@ async def test_future_dated_payment_this_month_counts_next_month_does_not(client
     )
     await make_payment(db, bid, datetime(2026, 12, 20), 70, "check")
     await make_payment(db, bid, datetime(2027, 1, 5), 900, "check")
-    start, end = await report_service.get_range(db, "6m", T)
+    start, end = await report_service.get_range(db, ReportRange("6m"), T)
     m = await report_service.get_monthly_report(db, start, end, T)
     assert m.months[5].paid == 70
     assert sum(p.paid for p in m.months) == 70
@@ -102,7 +103,7 @@ async def test_weekly_includes_later_this_week(client):
     bid = await make_bill(db, name="X", category="other")
     await make_payment(db, bid, datetime(2026, 12, 6, 12), 25)  # Sunday, after Friday today
     await make_payment(db, bid, datetime(2026, 12, 7), 99)  # next Monday
-    start, end = await report_service.get_range(db, "6m", T)
+    start, end = await report_service.get_range(db, ReportRange("6m"), T)
     s = await report_service.get_summary_report(db, start, end, T)
     assert s.weekly[-1].week_start == date(2026, 11, 30)
     assert s.weekly[-1].total == 25
@@ -113,7 +114,7 @@ async def test_monthly_average_ignores_months_before_tracking(client):
     bid = await make_bill(db, name="X", category="utilities")
     for m, amt in ((9, 30), (10, 60), (11, 90)):
         await make_payment(db, bid, datetime(2026, m, 10), amt)
-    start, end = await report_service.get_range(db, "12m", T)
+    start, end = await report_service.get_range(db, ReportRange("12m"), T)
     assert start == date(2026, 1, 1)
     m = await report_service.get_monthly_report(db, start, end, T)
     assert m.categories[0].monthly_average == 60  # (30+60+90)/3, not /11
@@ -125,7 +126,7 @@ async def test_monthly_average_zero_when_no_complete_month(client):
     db = get_database()
     bid = await make_bill(db, name="X", category="utilities")
     await make_payment(db, bid, datetime(2026, 12, 2), 50)
-    start, end = await report_service.get_range(db, "12m", T)
+    start, end = await report_service.get_range(db, ReportRange("12m"), T)
     m = await report_service.get_monthly_report(db, start, end, T)
     assert m.categories[0].monthly_average == 0
     s = await report_service.get_summary_report(db, start, end, T)
@@ -142,7 +143,7 @@ async def test_zero_and_partial_payments_count(client):
     await make_payment(db, bid, datetime(2026, 11, 10), 50)  # partial
     await make_payment(db, bid, datetime(2026, 10, 10), 100)
     await make_payment(db, bid, datetime(2026, 9, 10), 900)  # outside last 3
-    start, end = await report_service.get_range(db, "6m", T)
+    start, end = await report_service.get_range(db, ReportRange("6m"), T)
     m = await report_service.get_monthly_report(db, start, end, T)
     assert m.months[5].paid == 0 and m.months[4].paid == 50
     s = await report_service.get_summary_report(db, start, end, T)

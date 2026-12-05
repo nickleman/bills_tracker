@@ -1,9 +1,11 @@
 """Reports & graphs: pure date/projection helpers and async report builders."""
 
+import re
 from collections import defaultdict
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from bson import ObjectId
 from bson.errors import InvalidId
@@ -31,7 +33,8 @@ from app.models.report import (
 from app.services.bill_service import ACTIVE
 from app.services.category_service import category_names, list_categories
 
-RangeKey = Literal["6m", "12m", "24m", "all"]
+RangeKey = Literal["6m", "12m", "24m", "all", "custom"]
+PRESET_KEYS: tuple[str, ...] = ("6m", "12m", "24m", "all")
 
 _RANGE_MONTHS: dict[str, int] = {"6m": 6, "12m": 12, "24m": 24}
 
@@ -45,15 +48,78 @@ def month_end(d: date) -> date:
     return month_start(d) + relativedelta(months=1) - timedelta(days=1)
 
 
-def resolve_range(key: RangeKey, today: date, earliest_payment: date | None) -> tuple[date, date]:
-    """Return (start, end) for a range key; end is the last day of today's month.
+_MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
-    Ending at month-end keeps payments recorded ahead (dated later this month) visible.
+
+@dataclass(frozen=True)
+class ReportRange:
+    """A report range: a preset key, or custom whole months (first-of-month dates)."""
+
+    key: RangeKey
+    start_month: date | None = None
+    end_month: date | None = None
+
+    def cookie_value(self) -> str:
+        if self.key == "custom" and self.start_month and self.end_month:
+            return f"custom:{self.start_month:%Y-%m}:{self.end_month:%Y-%m}"
+        return self.key
+
+    def query(self) -> dict[str, str]:
+        out = {"range": self.key}
+        if self.key == "custom" and self.start_month and self.end_month:
+            out["from"] = f"{self.start_month:%Y-%m}"
+            out["to"] = f"{self.end_month:%Y-%m}"
+        return out
+
+
+def parse_month(value: str) -> date:
+    """Strict YYYY-MM to the first of that month; ValueError otherwise."""
+    if not _MONTH_RE.match(value):
+        raise ValueError(f"Invalid month: {value!r}")
+    return date(int(value[:4]), int(value[5:]), 1)
+
+
+def make_range(key: RangeKey, from_: str | None, to: str | None, today: date) -> ReportRange:
+    """Build a range; presets ignore from/to. Custom swaps reversed months and
+    clamps the end to the current month. Raises ValueError on bad input."""
+    if key != "custom":
+        return ReportRange(key)
+    if from_ is None or to is None:
+        raise ValueError("Custom range needs both from and to")
+    start, end = sorted((parse_month(from_), parse_month(to)))
+    cur = month_start(today)
+    return ReportRange("custom", min(start, cur), min(end, cur))
+
+
+def parse_cookie(value: str | None, today: date) -> ReportRange | None:
+    """Range from a cookie value, or None when missing or unparseable."""
+    if not value:
+        return None
+    if value in PRESET_KEYS:
+        return ReportRange(cast(RangeKey, value))
+    parts = value.split(":")
+    if len(parts) != 3 or parts[0] != "custom":
+        return None
+    try:
+        return make_range("custom", parts[1], parts[2], today)
+    except ValueError:
+        return None
+
+
+def resolve_range(
+    rng: ReportRange, today: date, earliest_payment: date | None
+) -> tuple[date, date]:
+    """Return (start, end) for a range.
+
+    Presets end on the last day of today's month, which keeps payments recorded
+    ahead (dated later this month) visible. Custom ends on its end month's last day.
     """
+    if rng.key == "custom" and rng.start_month and rng.end_month:
+        return rng.start_month, month_end(rng.end_month)
     end = month_end(today)
-    if key == "all":
+    if rng.key == "all":
         return month_start(earliest_payment or today), end
-    months = _RANGE_MONTHS[key]
+    months = _RANGE_MONTHS[rng.key]
     return month_start(today) - relativedelta(months=months - 1), end
 
 
@@ -198,12 +264,18 @@ async def _complete_months(db: AsyncDatabase, start: date, end: date, cur: date)
     return [m for m in month_starts(first, end) if m < cur]
 
 
-async def get_range(db: AsyncDatabase, key: RangeKey, today: date) -> tuple[date, date]:
+async def get_range(db: AsyncDatabase, rng: ReportRange, today: date) -> tuple[date, date]:
     earliest: date | None = None
-    if key == "all":
-        doc = await db.payments.find_one({}, sort=[("paid_date", 1)])
-        earliest = doc["paid_date"].date() if doc else None
-    return resolve_range(key, today, earliest)
+    if rng.key == "all":
+        earliest = await _earliest_payment_month(db)
+    return resolve_range(rng, today, earliest)
+
+
+async def month_options(db: AsyncDatabase, today: date) -> list[date]:
+    """Selectable months: earliest payment month (or this month) through this month."""
+    cur = month_start(today)
+    first = await _earliest_payment_month(db) or cur
+    return month_starts(min(first, cur), cur)
 
 
 async def get_projection(db: AsyncDatabase, today: date) -> dict[date, dict[str, float]]:
@@ -248,7 +320,9 @@ async def get_monthly_report(
     projection = await get_projection(db, today)
     cur = month_start(today)
     in_range = month_starts(start, end)
-    all_months = in_range + [in_range[-1] + relativedelta(months=i) for i in (1, 2, 3)]
+    all_months = list(in_range)
+    if in_range[-1] == cur:
+        all_months += [cur + relativedelta(months=i) for i in (1, 2, 3)]
     keys = {OTHER_KEY}
     for m in all_months:
         keys.update(k for k, v in paid.get(m, {}).items() if v)
@@ -325,6 +399,18 @@ async def get_summary_report(
     cur = month_start(today)
     prev = cur - relativedelta(months=1)
     by_month = {m.month: m for m in monthly.months}
+    next_month = cur + relativedelta(months=1)
+    # A past custom range leaves the current month out of the chart; the headline
+    # figures still describe now, so read them directly.
+    if cur in by_month:
+        paid_this_month = by_month[cur].paid
+        projected_next = by_month[next_month].projected
+    else:
+        paid_this_month = 0.0
+        async for p in db.payments.find({"paid_date": _bounds(cur, month_end(cur))}):
+            if str(p["bill_id"]) in bills:
+                paid_this_month += p["amount_paid"]
+        projected_next = round(sum((await get_projection(db, today))[next_month].values()), 2)
 
     cur_count = 0
     cat_totals: dict[str, float] = defaultdict(float)
@@ -348,12 +434,11 @@ async def get_summary_report(
         d = p["paid_date"].date()
         week_totals[d - timedelta(days=d.weekday())] += p["amount_paid"]
 
-    next_month = cur + relativedelta(months=1)
     return SummaryReport(
-        paid_this_month=by_month[cur].paid,
+        paid_this_month=round(paid_this_month, 2),
         paid_this_month_count=cur_count,
         last_month=by_month[prev].paid if prev in by_month else 0,
-        projected_next_month=by_month[next_month].projected,
+        projected_next_month=projected_next,
         monthly_average=round(avg, 2),
         category_totals=[
             NamedAmount(name=names[c], amount=round(v, 2), color=shown.get(c) or stored[c])
