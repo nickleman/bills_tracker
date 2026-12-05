@@ -27,9 +27,10 @@ async def test_monthly_has_both_trend_controls(client, fixed_today):  # noqa: F8
     assert 'data-trend-label="chart-monthly-category"' in html
 
 
-async def test_monthly_without_payments_has_only_total_control(client, fixed_today):  # noqa: F811
-    html = (await client.get("/reports/monthly")).text
-    assert html.count("data-trend-control") == 1
+async def test_no_trend_controls_without_payments(client, fixed_today):  # noqa: F811
+    for url in ("/reports", "/reports/monthly"):
+        html = (await client.get(url)).text
+        assert "data-trend-control" not in html, url
 
 
 async def test_trend_js_served(client):

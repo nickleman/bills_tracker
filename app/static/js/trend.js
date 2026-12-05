@@ -31,6 +31,15 @@
     });
   }
 
+  // Whether each month has projected spend (in the given categories), so the
+  // line can be dashed over estimated months.
+  function projectedFlags(months, keys) {
+    return months.map(function (m) {
+      if (keys === null) return m.projected > 0;
+      return keys.some(function (k) { return (m.projected_by_category[k] || 0) > 0; });
+    });
+  }
+
   // Least-squares straight line over the months from the first spend on.
   function linear(values) {
     var start = firstSpend(values);
@@ -44,7 +53,8 @@
     var slope = (n * sxy - sx * sy) / (n * sxx - sx * sx);
     var intercept = (sy - slope * sx) / n;
     var points = nulls(start);
-    for (var i = 0; i < n; i++) points.push(intercept + slope * i);
+    // Spending can't go negative: the drawn line stops at $0; slope stays true.
+    for (var i = 0; i < n; i++) points.push(Math.max(0, intercept + slope * i));
     return { points: points, slope: slope };
   }
 
@@ -81,6 +91,7 @@
 
   var api = {
     monthValues: monthValues,
+    projectedFlags: projectedFlags,
     linear: linear,
     rolling: rolling,
     mode: mode,
