@@ -10,6 +10,7 @@ from app.models.category import OTHER_KEY, PALETTE, Category, CategoryNames
 ErrorCode = Literal["invalid", "duplicate", "not_found", "in_use", "protected", "same"]
 
 MAX_NAME_LENGTH = 40
+SEEDED_MARKER = "categories_seeded"
 
 # (key, name, colour) in seeding order; Education and Taxes are auto-coloured.
 _SEED: list[tuple[str, str, str]] = [
@@ -60,25 +61,44 @@ def _doc(key: str, name: str, color: str) -> dict:
     return {"key": key, "name": name, "color": color, "created_at": datetime.now(UTC)}
 
 
+async def _upsert(db: AsyncDatabase, key: str, name: str, color: str) -> None:
+    """Insert a category if its key is absent; safe to race and to repeat."""
+    try:
+        await db.categories.update_one(
+            {"key": key}, {"$setOnInsert": _doc(key, name, color)}, upsert=True
+        )
+    except DuplicateKeyError:
+        pass  # another worker inserted it between our match and insert
+
+
 async def ensure_categories(db: AsyncDatabase) -> None:
-    """Seed defaults and orphan bill categories, only into an empty collection."""
-    if await db.categories.count_documents({}, limit=1):
+    """Seed defaults and orphan bill categories once, idempotently.
+
+    Seeding runs until the `meta` marker exists, and the marker is written only
+    after every seed write succeeded, so a crash mid-seed is completed on the
+    next start. `other` is restored on every start.
+    """
+    other = next(s for s in _SEED if s[0] == OTHER_KEY)
+    if await db.meta.find_one({"_id": SEEDED_MARKER}):
+        await _upsert(db, *other)
         return
     used: list[str] = []
     for key, name, color in _SEED:
-        await db.categories.insert_one(_doc(key, name, color))
+        await _upsert(db, key, name, color)
         used.append(color)
     for key, name in _SEED_AUTO:
         color = next_color(used)
-        await db.categories.insert_one(_doc(key, name, color))
+        await _upsert(db, key, name, color)
         used.append(color)
     seeded = {key for key, _, _ in _SEED} | {key for key, _ in _SEED_AUTO}
     for value in sorted(await db.bills.distinct("category")):
         if not isinstance(value, str) or not value or value in seeded:
             continue
-        color = next_color(used)
-        await db.categories.insert_one(_doc(value, value.replace("_", " ").title(), color))
-        used.append(color)
+        color = next_color([c.color for c in await list_categories(db)])
+        await _upsert(db, value, value.replace("_", " ").title(), color)
+    await db.meta.update_one(
+        {"_id": SEEDED_MARKER}, {"$set": {"at": datetime.now(UTC)}}, upsert=True
+    )
 
 
 async def list_categories(db: AsyncDatabase) -> list[Category]:

@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime
 
 import pytest
@@ -44,20 +45,36 @@ async def test_seed_defaults(client):
     db = get_database()
     cats = await svc.list_categories(db)
     assert [c.name for c in cats] == SEED_NAMES
-    c = await svc.colors(db)
-    assert c["medical"] == "#6a4ce2"
-    assert c["credit_card"] == "#ec4647"
-    assert c["education"] == "#257de0"
-    assert c["taxes"] == "#f47230"
+    assert await svc.colors(db) == {
+        "utilities": "#f47230",
+        "rent": "#257de0",
+        "insurance": "#00b894",
+        "subscription": "#ee7fac",
+        "loan": "#f2a600",
+        "other": "#008a17",
+        "medical": "#6a4ce2",
+        "credit_card": "#ec4647",
+        "education": "#257de0",
+        "taxes": "#f47230",
+    }
+
+
+async def _unseed(db) -> None:
+    await db.categories.delete_many({})
+    await db.meta.delete_many({})
 
 
 async def test_seed_adds_orphans(client):
     db = get_database()
-    await db.categories.delete_many({})
+    await _unseed(db)
     await db.bills.insert_many([_bill("pet_care"), _bill("rent")])
     await svc.ensure_categories(db)
     cat = await svc.get_category(db, "pet_care")
     assert cat is not None and cat.name == "Pet Care"
+    # after the 10 seeds #257de0 and #f47230 are used twice; first once-used slot wins
+    assert cat.color == "#00b894"
+    assert await db.categories.count_documents({"key": "rent"}) == 1
+    assert await db.categories.count_documents({}) == 11
 
 
 async def test_seed_never_reseeds(client):
@@ -65,6 +82,32 @@ async def test_seed_never_reseeds(client):
     await db.categories.delete_one({"key": "taxes"})
     await svc.ensure_categories(db)
     assert await svc.get_category(db, "taxes") is None
+
+
+async def test_seed_concurrent(client):
+    db = get_database()
+    await _unseed(db)
+    await asyncio.gather(*(svc.ensure_categories(db) for _ in range(5)))
+    assert await db.categories.count_documents({}) == 10
+
+
+async def test_seed_completes_partial(client):
+    db = get_database()
+    await _unseed(db)
+    await db.categories.insert_one(
+        {"key": "rent", "name": "Rent", "color": "#257de0", "created_at": datetime.now(UTC)}
+    )
+    await svc.ensure_categories(db)
+    assert [c.name for c in await svc.list_categories(db)] == SEED_NAMES
+
+
+async def test_other_restored_when_marker_present(client):
+    db = get_database()
+    await db.categories.delete_one({"key": "other"})
+    await svc.ensure_categories(db)
+    other = await svc.get_category(db, "other")
+    assert other is not None and other.name == "Other"
+    assert await db.categories.count_documents({}) == 10
 
 
 async def test_create_duplicate_casefold(client):

@@ -42,6 +42,7 @@ async def client():
     await db.bills.delete_many({})
     await db.payments.delete_many({})
     await db.categories.delete_many({})
+    await db.meta.delete_many({})
     await ensure_categories(db)
 
     async with AsyncClient(
@@ -53,4 +54,5 @@ async def client():
     await db.bills.delete_many({})
     await db.payments.delete_many({})
     await db.categories.delete_many({})
+    await db.meta.delete_many({})
     await close_db()
