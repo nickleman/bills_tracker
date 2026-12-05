@@ -4,13 +4,15 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
-from app.database import connect_db, close_db
+from app.database import connect_db, close_db, get_database
 from app.routes import dashboard, bills, payments, reports
+from app.services.category_service import ensure_categories
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await connect_db()
+    await ensure_categories(get_database())
     yield
     await close_db()
 
