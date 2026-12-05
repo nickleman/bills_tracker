@@ -41,7 +41,6 @@ _RANGE_PHRASES: dict[str, str] = {
 
 
 async def page_range(
-    request: Request,
     range: RangeKey | None = Query(None),
     from_: str | None = Query(None, alias="from"),
     to: str | None = Query(None),

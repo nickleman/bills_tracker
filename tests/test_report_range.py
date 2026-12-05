@@ -185,3 +185,10 @@ def test_make_range_floors_start_month() -> None:
     )
     both = report_service.make_range("custom", "0001-01", "0002-01", T)
     assert (both.start_month, both.end_month) == (date(2000, 1, 1), date(2000, 1, 1))
+
+
+async def test_api_custom_swaps_and_clamps(client: AsyncClient, fixed_today) -> None:  # noqa: F811
+    r = await client.get(f"{BASE}/monthly?range=custom&from=2025-03&to=2025-01")
+    assert (r.json()["start"], r.json()["end"]) == ("2025-01-01", "2025-03-31")
+    r = await client.get(f"{BASE}/monthly?range=custom&from=2026-11&to=2027-06")
+    assert (r.json()["start"], r.json()["end"]) == ("2026-11-01", "2026-12-31")

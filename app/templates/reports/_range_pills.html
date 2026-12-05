@@ -8,9 +8,9 @@
      {% if key == range_key %}aria-current="true"{% endif %}
      class="text-xs font-medium px-3 py-1.5 rounded-full border transition {{ pill_on if key == range_key else pill_off }}">{{ label }}</a>
   {% endfor %}
-  <details class="relative">
+  <details class="relative" data-popover>
     <summary {% if range_key == "custom" %}aria-current="true"{% endif %}
-             class="list-none cursor-pointer text-xs font-medium px-3 py-1.5 rounded-full border transition {{ pill_on if range_key == "custom" else pill_off }}">{{ range_labels["custom"] }}</summary>
+             class="list-none [&::-webkit-details-marker]:hidden cursor-pointer text-xs font-medium px-3 py-1.5 rounded-full border transition {{ pill_on if range_key == "custom" else pill_off }}">{{ range_labels["custom"] }}</summary>
     <form method="get" action="{{ range_action }}"
           class="absolute right-0 z-10 mt-2 flex items-end gap-2 bg-white border border-slate-200 rounded-xl shadow-md p-3">
       <input type="hidden" name="range" value="custom">

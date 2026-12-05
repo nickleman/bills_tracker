@@ -47,9 +47,11 @@ async def test_range_cookie_set_and_pill_active(client, fixed_today):  # noqa: F
 
 
 async def test_cookie_range_used(client, fixed_today):  # noqa: F811
-    r = await client.get("/reports", cookies={"reports_range": "24m"})
+    client.cookies.set("reports_range", "24m")
+    r = await client.get("/reports")
     assert len(_embedded(r.text, "report-monthly")["months"]) == 27
-    r = await client.get("/reports", cookies={"reports_range": "bogus"})
+    client.cookies.set("reports_range", "bogus")
+    r = await client.get("/reports")
     assert r.status_code == 200
     assert len(_embedded(r.text, "report-monthly")["months"]) == 15
 

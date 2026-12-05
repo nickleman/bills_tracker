@@ -61,12 +61,14 @@ async def test_custom_invalid_422(client, fixed_today):  # noqa: F811
 
 
 async def test_custom_cookie_used(client, fixed_today):  # noqa: F811
-    r = await client.get("/reports/monthly", cookies={"reports_range": "custom:2025-01:2025-03"})
+    client.cookies.set("reports_range", "custom:2025-01:2025-03")
+    r = await client.get("/reports/monthly")
     assert r.status_code == 200
     assert _custom_pill_active(r.text)
     assert _embedded(r.text, "report-monthly")["months"][-1]["label"] == "Mar 2025"
     assert "set-cookie" not in r.headers
-    r = await client.get("/reports", cookies={"reports_range": "custom:nope"})
+    client.cookies.set("reports_range", "custom:nope")
+    r = await client.get("/reports")
     assert re.search(r'href="\?range=12m"[^>]*aria-current="true"', r.text)
 
 
@@ -142,3 +144,18 @@ async def test_monthly_average_tile_has_range_cue(client, fixed_today):  # noqa:
     assert "per month, complete months · Jan 2025 – Dec 2025" in r.text
     r = await client.get("/reports?range=6m")
     assert "per month, complete months · last 6 months" in r.text
+
+
+async def test_custom_cookie_floored_at_2000(client, fixed_today):  # noqa: F811
+    client.cookies.set("reports_range", "custom:0001-01:1999-06")
+    r = await client.get("/reports/monthly")
+    assert r.status_code == 200
+    assert len(_embedded(r.text, "report-monthly")["months"]) == 1
+    assert 'value="2000-01" selected' in r.text
+
+
+async def test_custom_popover_hook(client, fixed_today):  # noqa: F811
+    r = await client.get("/reports")
+    assert '<details class="relative" data-popover>' in r.text
+    js = await client.get("/static/js/main.js")
+    assert "details[data-popover][open]" in js.text
