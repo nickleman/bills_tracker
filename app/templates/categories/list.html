@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Categories – Bills Tracker{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-slate-800">Categories</h1>
+  <p class="text-sm text-slate-500 mt-1">Organise your bills and choose the colours used in reports</p>
+</div>
+
+{% if error_message %}
+<div role="alert" class="mb-4 text-sm px-4 py-3 rounded-lg bg-red-50 border border-red-200 text-red-700">
+  {{ error_message }}
+</div>
+{% endif %}
+
+<form method="post" action="/categories" class="mb-4 flex gap-2">
+  <input type="text" name="name" required maxlength="40" autocomplete="off" placeholder="New category name"
+         aria-label="New category name"
+         class="w-full sm:w-80 text-sm px-3 py-2 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-green-700/40">
+  <button type="submit" class="bg-green-700 text-white text-sm px-4 py-2 rounded-lg hover:bg-green-800 transition">
+    + Add Category
+  </button>
+</form>
+
+<div class="bg-white rounded-xl shadow-sm border border-slate-200">
+  <table class="w-full text-sm">
+    <thead class="bg-slate-50 text-slate-500 text-xs uppercase">
+      <tr>
+        <th class="px-6 py-3 text-left font-medium">Category</th>
+        <th class="px-6 py-3 text-left font-medium">Colour</th>
+        <th class="px-6 py-3 text-right font-medium">Bills</th>
+        <th class="px-6 py-3 text-left font-medium">Merge into</th>
+        <th class="px-6 py-3 text-center font-medium">Actions</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for cat, count in rows %}
+      <tr data-key="{{ cat.key }}" data-count="{{ count }}" class="hover:bg-slate-50 transition">
+        <td class="px-6 py-3">
+          <form method="post" action="/categories/{{ cat.key }}/rename" class="flex items-center gap-2">
+            <span class="inline-block w-3 h-3 rounded-full shrink-0" style="background-color: {{ cat.color }}" aria-hidden="true"></span>
+            <label class="sr-only" for="name-{{ cat.key }}">Name of {{ cat.name }}</label>
+            <input id="name-{{ cat.key }}" type="text" name="name" value="{{ cat.name }}" required maxlength="40"
+                   class="font-medium text-slate-800 text-sm px-2 py-1 rounded-md border border-transparent hover:border-slate-200 focus:border-slate-300 bg-transparent focus:outline-none focus:ring-2 focus:ring-green-700/40">
+            <button type="submit" class="text-xs text-slate-500 hover:text-green-700 transition">Rename</button>
+          </form>
+        </td>
+        <td class="px-6 py-3">
+          <form method="post" action="/categories/{{ cat.key }}/color" class="flex gap-1.5">
+            {% for hex in palette %}
+            <button type="submit" name="color" value="{{ hex }}" aria-label="{{ hex }}" title="{{ hex }}"
+                    aria-pressed="{{ 'true' if hex == cat.color else 'false' }}"
+                    class="w-5 h-5 rounded-full {% if hex == cat.color %}ring-2 ring-offset-2 ring-slate-700{% else %}hover:ring-2 hover:ring-offset-1 hover:ring-slate-300{% endif %} transition"
+                    style="background-color: {{ hex }}"></button>
+            {% endfor %}
+          </form>
+        </td>
+        <td class="px-6 py-3 text-right font-semibold text-slate-700">{{ count }}</td>
+        <td class="px-6 py-3">
+          {% if cat.key != 'other' %}
+          <form method="post" action="/categories/{{ cat.key }}/merge" class="flex items-center gap-2"
+                onsubmit="return confirm({{ ('Move bills from ' ~ cat.name ~ ' to ' ~ '%s' ~ ' and delete ' ~ cat.name ~ '?') | tojson | forceescape }}.replace('%s', this.into.options[this.into.selectedIndex].text))">
+            <label class="sr-only" for="into-{{ cat.key }}">Merge {{ cat.name }} into</label>
+            <select id="into-{{ cat.key }}" name="into" class="text-sm px-2 py-1 rounded-md border border-slate-200 bg-white">
+              {% for other in categories if other.key != cat.key %}
+              <option value="{{ other.key }}">{{ other.name }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="text-xs text-slate-500 hover:text-green-700 transition">Merge</button>
+          </form>
+          {% endif %}
+        </td>
+        <td class="px-6 py-3 text-center">
+          {% if cat.key != 'other' and count == 0 %}
+          <form method="post" action="/categories/{{ cat.key }}/delete"
+                onsubmit="return confirm({{ ('Delete ' ~ cat.name ~ '?') | tojson | forceescape }})">
+            <button type="submit" class="text-xs text-red-600 hover:text-red-800 transition">Delete</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
