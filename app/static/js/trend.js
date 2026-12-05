@@ -53,7 +53,8 @@
     var slope = (n * sxy - sx * sy) / (n * sxx - sx * sx);
     var intercept = (sy - slope * sx) / n;
     var points = nulls(start);
-    for (var i = 0; i < n; i++) points.push(intercept + slope * i);
+    // Spending can't go negative: the drawn line stops at $0; slope stays true.
+    for (var i = 0; i < n; i++) points.push(Math.max(0, intercept + slope * i));
     return { points: points, slope: slope };
   }
 

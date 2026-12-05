@@ -92,3 +92,10 @@ test("negative months: refunds count after the first spend, not before", () => {
 test("rolling with fewer months than the window", () => {
   assert.equal(t.rolling([5, 5], 3), null);
 });
+
+test("linear line stops at $0 but keeps the true slope", () => {
+  const r = t.linear([1000, 0, 0, 0]);
+  assert.ok(r.slope < 0);
+  assert.ok(r.points.every((p) => p >= 0));
+  assert.equal(r.points[3], 0);
+});
