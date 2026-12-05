@@ -24,7 +24,7 @@
   {{ tile("Paid this month", paid_this_month, paid_this_month_count ~ (" payment" if paid_this_month_count == 1 else " payments")) }}
   {{ tile("Last month", last_month, "Previous calendar month") }}
   {{ tile("Projected next month", projected_next_month, "From active bills", True) }}
-  {{ tile("Monthly average", monthly_average, "per month, complete months") }}
+  {{ tile("Monthly average", monthly_average, "per month, complete months · " ~ (range_phrase if range_key == "custom" else range_phrase | lower)) }}
 </div>
 
 <div class="grid gap-6 grid-cols-[repeat(auto-fit,minmax(420px,1fr))]">

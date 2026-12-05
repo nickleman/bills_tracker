@@ -129,3 +129,16 @@ async def test_custom_form_closed_by_default(client, fixed_today):  # noqa: F811
     r = await client.get(CUSTOM)
     assert re.search(r"<details[^>]*>", r.text)
     assert not re.search(r"<details[^>]*\bopen\b", r.text)
+
+
+async def test_custom_from_floored_at_2000(client, fixed_today):  # noqa: F811
+    r = await client.get("/reports?range=custom&from=0001-01&to=2025-03")
+    assert r.status_code == 200
+    assert re.findall(r"<option[^>]*>\s*(\w{3} \d{4})\s*</option>", r.text)[0] == "Jan 2000"
+
+
+async def test_monthly_average_tile_has_range_cue(client, fixed_today):  # noqa: F811
+    r = await client.get(CUSTOM)
+    assert "per month, complete months · Jan 2025 – Dec 2025" in r.text
+    r = await client.get("/reports?range=6m")
+    assert "per month, complete months · last 6 months" in r.text

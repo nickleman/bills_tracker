@@ -31,7 +31,7 @@ The Reports page has preset ranges: 6 mo, 12 mo, 24 mo and All. The owner wants 
 ## Rules (Claude's calls)
 - **From after To:** the two are swapped silently, on web and API.
 - **To later than the current month:** clamped to the current month.
-- **From earlier than the first payment:** allowed (the early months are empty). The dropdowns don't offer it, but a hand-edited URL may.
+- **From earlier than the first payment:** allowed (the early months are empty). The dropdowns extend back to an applied earlier From month, still ending at the current month. From and To are silently floored at 2000-01 (both before the floor become 2000-01). The Custom popover is closed by default; it opens on click, with the selects preselected to the active range.
 - **Malformed input:** a `from`/`to` that isn't `YYYY-MM`, or `range=custom` without both, returns 422. This matches how an unknown `range` value is treated today.
 - **Cookie:** stores `custom:YYYY-MM:YYYY-MM`. A cookie that doesn't parse falls back to 12 mo, as an invalid cookie does now.
 - **Monthly average** stays "complete months within the range". For a past range, that is every month in it.

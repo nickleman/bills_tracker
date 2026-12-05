@@ -48,6 +48,7 @@ def month_end(d: date) -> date:
     return month_start(d) + relativedelta(months=1) - timedelta(days=1)
 
 
+MIN_MONTH = date(2000, 1, 1)
 _MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
 
@@ -88,7 +89,7 @@ def make_range(key: RangeKey, from_: str | None, to: str | None, today: date) ->
         raise ValueError("Custom range needs both from and to")
     start, end = sorted((parse_month(from_), parse_month(to)))
     cur = month_start(today)
-    return ReportRange("custom", min(start, cur), min(end, cur))
+    return ReportRange("custom", max(min(start, cur), MIN_MONTH), max(min(end, cur), MIN_MONTH))
 
 
 def parse_cookie(value: str | None, today: date) -> ReportRange | None:

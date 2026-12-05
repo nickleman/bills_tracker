@@ -177,3 +177,11 @@ async def test_category_last_month_ignores_range(client: AsyncClient, fixed_toda
 
     assert await last("range=12m") == 70
     assert await last("range=custom&from=2025-01&to=2025-03") == 70
+
+
+def test_make_range_floors_start_month() -> None:
+    assert report_service.make_range("custom", "0001-01", "2025-03", T).start_month == date(
+        2000, 1, 1
+    )
+    both = report_service.make_range("custom", "0001-01", "0002-01", T)
+    assert (both.start_month, both.end_month) == (date(2000, 1, 1), date(2000, 1, 1))
