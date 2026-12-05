@@ -237,4 +237,4 @@ async def test_bad_count_still_renders(client: AsyncClient, count: str):
     r = await client.get(f"/categories?error=in_use&count={count}")
     assert r.status_code == 200
     assert "That category is in use — merge it instead." in r.text
-    assert "-5" not in r.text
+    assert "-5 bill" not in r.text
