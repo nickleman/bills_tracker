@@ -76,11 +76,14 @@ window.reportCharts = window.reportCharts || {};
 
   // Line dataset for the trend; its data is filled by refreshTrend. Its own
   // stack keeps it off the stacked bars, and order -1 draws it on top.
-  function trendDataset(months) {
-    return Object.assign({
-      type: "line", label: "Trend", trend: true, data: [], stack: "trend", order: -1, spanGaps: false,
-      segment: { borderDash: function (c) { return months[c.p1DataIndex].projected > 0 ? [6, 4] : undefined; } },
+  // `dashed` (one flag per month) is refreshed with the data by refreshTrend.
+  function trendDataset() {
+    var ds = Object.assign({
+      type: "line", label: "Trend", trend: true, data: [], dashed: [], stack: "trend", order: -1,
+      spanGaps: false,
     }, window.reportTrend.lineStyle);
+    ds.segment = { borderDash: function (c) { return ds.dashed[c.p1DataIndex] ? [6, 4] : undefined; } };
+    return ds;
   }
 
   var builders = {
@@ -100,7 +103,7 @@ window.reportCharts = window.reportCharts || {};
             { label: "Projected", data: months.map(function (m) { return m.projected; }),
               backgroundColor: PROJECTED, borderWidth: 0, borderRadius: top, borderSkipped: false,
               dashedOutline: true },
-            trendDataset(months),
+            trendDataset(),
           ],
         },
         options: baseOptions(false, dollars),
@@ -130,7 +133,7 @@ window.reportCharts = window.reportCharts || {};
           backgroundColor: hexAlpha(c.color, 0.45), borderWidth: 0, borderSkipped: false, stack: "s",
           dashedOutline: true, outlineColor: c.color, categoryKey: key });
       });
-      datasets.push(trendDataset(months));
+      datasets.push(trendDataset());
       var cfg = {
         type: "bar",
         data: { labels: months.map(function (m) { return m.label; }), datasets: datasets },
@@ -213,26 +216,30 @@ window.reportCharts = window.reportCharts || {};
     try { return T.mode(window.localStorage.getItem(TREND_KEY)); } catch (e) { return T.mode(null); }
   }
 
-  function trendValues(chart, info) {
-    var data = info.monthly;
-    if (info.keys === "total") return T.monthValues(data.months, null);
+  // Category keys of the ticked chips, or null for the total chart.
+  function trendKeys(chart, info) {
+    if (info.keys === "total") return null;
     var keys = [];
-    data.category_meta.forEach(function (c) {
+    info.monthly.category_meta.forEach(function (c) {
       var box = document.querySelector('input[data-toggle-dataset="' + c.category +
         '"][data-chart-id="' + chart.canvas.id + '"]');
       if (!box || box.checked) keys = keys.concat(c.keys);
     });
-    return T.monthValues(data.months, keys);
+    return keys;
   }
 
   function refreshTrend(chart) {
     var info = trendInfo[chart.canvas.id];
     if (!info) return chart.update();
     var mode = trendMode();
-    var values = trendValues(chart, info);
+    var keys = trendKeys(chart, info);
+    var values = T.monthValues(info.monthly.months, keys);
+    var dashed = T.projectedFlags(info.monthly.months, keys);
     var fit = mode === "straight" ? T.linear(values) : null;
     var points = mode === "straight" ? (fit && fit.points) : mode === "rolling" ? T.rolling(values, 3) : null;
-    chart.data.datasets.forEach(function (ds) { if (ds.trend) ds.data = points || []; });
+    chart.data.datasets.forEach(function (ds) {
+      if (ds.trend) { ds.data = points || []; ds.dashed = dashed; }
+    });
 
     var canvas = chart.canvas;
     if (canvas.dataset.baseLabel === undefined) canvas.dataset.baseLabel = canvas.getAttribute("aria-label") || "";

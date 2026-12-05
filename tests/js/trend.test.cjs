@@ -72,3 +72,23 @@ test("line style keeps the thin line hoverable", () => {
   assert.equal(t.lineStyle.borderColor, "#334155");
   assert.ok(t.lineStyle.pointHitRadius >= 8);
 });
+
+test("projectedFlags marks months with projected spend", () => {
+  const months = [
+    { projected: 0, projected_by_category: {} },
+    { projected: 7, projected_by_category: { b: 7 } },
+    { projected: 5, projected_by_category: { a: 5 } },
+  ];
+  assert.deepEqual(t.projectedFlags(months, null), [false, true, true]);
+  assert.deepEqual(t.projectedFlags(months, ["a"]), [false, false, true]);
+  assert.deepEqual(t.projectedFlags(months, []), [false, false, false]);
+});
+
+test("negative months: refunds count after the first spend, not before", () => {
+  assert.equal(round(t.linear([10, -10, 10]).slope), 0);
+  assert.equal(t.linear([0, -10, 10]), null);
+});
+
+test("rolling with fewer months than the window", () => {
+  assert.equal(t.rolling([5, 5], 3), null);
+});

@@ -31,6 +31,15 @@
     });
   }
 
+  // Whether each month has projected spend (in the given categories), so the
+  // line can be dashed over estimated months.
+  function projectedFlags(months, keys) {
+    return months.map(function (m) {
+      if (keys === null) return m.projected > 0;
+      return keys.some(function (k) { return (m.projected_by_category[k] || 0) > 0; });
+    });
+  }
+
   // Least-squares straight line over the months from the first spend on.
   function linear(values) {
     var start = firstSpend(values);
@@ -81,6 +90,7 @@
 
   var api = {
     monthValues: monthValues,
+    projectedFlags: projectedFlags,
     linear: linear,
     rolling: rolling,
     mode: mode,
