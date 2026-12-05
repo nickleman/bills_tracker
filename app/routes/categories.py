@@ -26,11 +26,13 @@ COLOR_ERROR = "Pick one of the palette colours."
 web_router = APIRouter(tags=["categories-web"])
 
 
-def _error_message(error: str | None, count: int | None, field: str | None) -> str | None:
+def _error_message(error: str | None, count: int | str | None, field: str | None) -> str | None:
     if error == "invalid" and field == "color":
         return COLOR_ERROR
     if error == "in_use":
-        n = count or 0
+        n = int(count) if isinstance(count, str) and count.isascii() and count.isdigit() else count
+        if not isinstance(n, int):
+            return "That category is in use — merge it instead."
         return f"That category is used by {n} bill{'' if n == 1 else 's'} — merge it instead."
     return ERROR_MESSAGES.get(error or "")
 
@@ -51,7 +53,7 @@ def _redirect(err: CategoryError | None = None, field: str | None = None) -> Red
 async def categories_page(
     request: Request,
     error: str | None = None,
-    count: int | None = None,
+    count: str | None = None,
     field: str | None = None,
     db: AsyncDatabase = Depends(get_database),
 ):

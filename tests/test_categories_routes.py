@@ -230,3 +230,11 @@ async def test_api_delete(client: AsyncClient):
     assert (await client.delete("/api/v1/categories/taxes")).status_code == 404
     assert (await client.delete("/api/v1/categories/rent")).status_code == 409
     assert (await client.delete("/api/v1/categories/other")).status_code == 422
+
+
+@pytest.mark.parametrize("count", ["abc", "-5", ""])
+async def test_bad_count_still_renders(client: AsyncClient, count: str):
+    r = await client.get(f"/categories?error=in_use&count={count}")
+    assert r.status_code == 200
+    assert "That category is in use — merge it instead." in r.text
+    assert "-5" not in r.text
