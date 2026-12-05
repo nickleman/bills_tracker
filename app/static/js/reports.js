@@ -72,18 +72,15 @@ window.reportCharts = window.reportCharts || {};
     },
   };
 
-  var TREND = "#334155";
   var TREND_KEY = "reports_trend";
 
   // Line dataset for the trend; its data is filled by refreshTrend. Its own
   // stack keeps it off the stacked bars, and order -1 draws it on top.
   function trendDataset(months) {
-    return {
-      type: "line", label: "Trend", trend: true, data: [], stack: "trend", order: -1,
-      borderColor: TREND, backgroundColor: TREND, borderWidth: 2, pointRadius: 0, pointHoverRadius: 4,
-      tension: 0, spanGaps: false,
+    return Object.assign({
+      type: "line", label: "Trend", trend: true, data: [], stack: "trend", order: -1, spanGaps: false,
       segment: { borderDash: function (c) { return months[c.p1DataIndex].projected > 0 ? [6, 4] : undefined; } },
-    };
+    }, window.reportTrend.lineStyle);
   }
 
   var builders = {

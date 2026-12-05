@@ -65,3 +65,10 @@ test("slope label and aria phrase", () => {
   assert.equal(t.ariaPhrase(-15.2), "trend falling about $15 per month");
   assert.equal(t.ariaPhrase(-0.4), "trend flat");
 });
+
+test("line style keeps the thin line hoverable", () => {
+  assert.equal(t.lineStyle.pointRadius, 0);
+  assert.equal(t.lineStyle.borderWidth, 2);
+  assert.equal(t.lineStyle.borderColor, "#334155");
+  assert.ok(t.lineStyle.pointHitRadius >= 8);
+});

@@ -3,6 +3,13 @@
 (function (root) {
   var MODES = ["off", "straight", "rolling"];
 
+  // Chart.js style for the trend line. pointHitRadius keeps the hover target
+  // usable even though the line draws no points.
+  var lineStyle = {
+    borderColor: "#334155", backgroundColor: "#334155", borderWidth: 2,
+    pointRadius: 0, pointHoverRadius: 4, pointHitRadius: 10, tension: 0,
+  };
+
   // Index of the first month with spend; earlier (empty) months are not fitted.
   function firstSpend(values) {
     for (var i = 0; i < values.length; i++) if (values[i] > 0) return i;
@@ -79,6 +86,7 @@
     mode: mode,
     slopeLabel: slopeLabel,
     ariaPhrase: ariaPhrase,
+    lineStyle: lineStyle,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.reportTrend = api;
