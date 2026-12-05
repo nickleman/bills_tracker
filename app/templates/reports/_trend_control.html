@@ -1,0 +1,9 @@
+{# Trend line mode control for one chart. Expects: trend_chart_id. Wired up by reports.js. #}
+<span data-trend-label="{{ trend_chart_id }}" class="text-[13px] font-medium text-slate-700 tabular-nums"></span>
+<div role="group" aria-label="Trend line" data-trend-control data-chart-id="{{ trend_chart_id }}"
+     class="inline-flex items-center rounded-full border border-slate-200 bg-white p-0.5 text-xs font-medium">
+  {% for mode, label in [("off", "Off"), ("straight", "Straight"), ("rolling", "3-mo avg")] %}
+  <button type="button" data-trend-mode="{{ mode }}" aria-pressed="false"
+          class="px-2.5 py-1 rounded-full text-slate-600 hover:bg-slate-100 aria-pressed:bg-green-700 aria-pressed:text-white aria-pressed:hover:bg-green-700">{{ label }}</button>
+  {% endfor %}
+</div>
