@@ -42,9 +42,13 @@ The owner (single user, 50+ bills) has ~$91k of the last year's spend in "Other"
 - **Ordering everywhere** (dropdowns, Categories page, filters, tables): alphabetical by name, case-insensitive, with Other last.
 
 ## Colours
-- A fixed palette of **10** colours: the current six (Rent `#257de0`, Loan `#f2a600`, Utilities `#f47230`, Insurance `#00b894`, Subscription `#ee7fac`, Other `#008a17`) plus four more chosen by the builder and **validated with the dataviz skill's `scripts/validate_palette.js`** against the white surface (light mode; the app has no dark mode).
-- A new category gets the first palette colour no other category uses; if all are taken, the least-used one.
-- Colour can be changed on the Categories page by picking a palette swatch (no free hex entry). Two categories may share a colour only if the owner chooses that.
+- A fixed palette of **8** colours, in this slot order (the dataviz reference palette, validated with `scripts/validate_palette.js` on white: all checks pass for adjacent pairs; no 10-colour set passes even 8 pairwise, so 8 = the chart's max series count of 7 + Other):
+  1 `#257de0` blue (Rent) · 2 `#f47230` orange (Utilities) · 3 `#00b894` aqua (Insurance) · 4 `#f2a600` yellow (Loan) · 5 `#ee7fac` magenta (Subscription) · 6 `#008a17` green (Other) · 7 `#6a4ce2` violet · 8 `#ec4647` red.
+- Seeded new categories: Medical `#6a4ce2`, Credit Card `#ec4647`, Education and Taxes get the least-used colours by the rule below.
+- A new category gets the first palette colour (slot order) no other category uses; if all are taken, the least-used one (ties → lowest slot).
+- Colour can be changed on the Categories page by picking a palette swatch (no free hex entry).
+- **Display-time de-dup:** when two categories drawn in the same chart share a colour, the one ranked lower is drawn in the first palette colour not used by any drawn series, for that render only. Stored colours don't change.
+- Stacked series are drawn in palette slot order (bottom → top), Other last on top, so neighbours follow the validated adjacency where possible.
 
 ## Bill form (create/edit)
 - The category control is a text input with a native `<datalist>` of existing category names (type-or-pick; works without extra JS). Default value on a new bill: "Other".
@@ -54,7 +58,7 @@ The owner (single user, 50+ bills) has ~$91k of the last year's spend in "Other"
 
 ## Categories page (`/categories`)
 - Table: swatch, name, bill count (active + archived), actions. A "+ Add category" inline form (name only).
-- **Rename:** inline edit of the name. **Colour:** a row of the 10 swatches. **Merge into…:** a select of the other categories + confirm. **Delete:** shown only when the count is 0.
+- **Rename:** inline edit of the name. **Colour:** a row of the 8 swatches. **Merge into…:** a select of the other categories + confirm. **Delete:** shown only when the count is 0.
 - Plain form POSTs with redirect back (PRG), like the rest of the app's forms; errors shown at the top of the page.
 
 ## Reports
@@ -65,7 +69,7 @@ The owner (single user, 50+ bills) has ~$91k of the last year's spend in "Other"
 - API payloads carry category keys plus a `category_meta` list (key, name, colour) as today.
 
 ## API (`/api/v1/categories`)
-- `GET` → list (key, name, color, bill_count). `POST {name, color?}` → 201 / 409 duplicate / 422 invalid. `PATCH /{key} {name?, color?}` → 200 / 404 / 409 / 422 (colour must be from the palette). `POST /{key}/merge {into}` → 200 with moved count / 404 / 422 (same key or source is `other`). `DELETE /{key}` → 204 / 404 / 409 in use / 422 for `other`.
+- `GET` → list (key, name, color, bill_count). `POST {name, color?}` → 201 / 409 duplicate / 422 invalid. `PATCH /{key} {name?, color?}` → 200 / 404 / 409 / 422 (colour must be one of the 8 palette colours). `POST /{key}/merge {into}` → 200 with moved count / 404 / 422 (same key or source is `other`). `DELETE /{key}` → 204 / 404 / 409 in use / 422 for `other`.
 
 ## Builder-check resolutions (Claude's calls)
 - **When a typed category is created:** only after the rest of the bill form validates, immediately before the bill is saved. An invalid or abandoned form creates nothing. A typo that does get saved is fixed by merging it into the right category.
