@@ -1,5 +1,6 @@
 import os
-from urllib.parse import urlparse, urlencode, parse_qs, urlunparse
+from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
+
 from dotenv import dotenv_values
 
 # Resolve MONGO_URI from env or .env file, then rewrite authSource and DB to
@@ -16,12 +17,11 @@ if _uri:
 
 os.environ["MONGO_DB"] = "bills_tracker_test"
 
-import pytest
 import pytest_asyncio
-from httpx import AsyncClient, ASGITransport
+from httpx import ASGITransport, AsyncClient
 
+from app.database import close_db, connect_db, get_database
 from app.main import app
-from app.database import connect_db, close_db, get_database
 from app.services.category_service import ensure_categories
 
 
@@ -45,9 +45,7 @@ async def client():
     await db.meta.delete_many({})
     await ensure_categories(db)
 
-    async with AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://test"
-    ) as ac:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac
 
     # Clean up after each test and close the connection

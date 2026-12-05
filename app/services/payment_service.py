@@ -1,6 +1,8 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
+
 from app.models.bill import BillFrequency
 from app.models.payment import Payment, PaymentCreate
 
@@ -34,7 +36,7 @@ async def create_payment(db: AsyncDatabase, data: PaymentCreate) -> Payment | No
     bill_doc = await db.bills.find_one({"_id": ObjectId(data.bill_id)})
     if not bill_doc:
         return None
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     doc = data.model_dump()
     doc["created_at"] = now
     result = await db.payments.insert_one(doc)

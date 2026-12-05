@@ -1,10 +1,12 @@
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
+
 from pydantic import BaseModel, Field
+
 from app.models.base import PyObjectId
 
 
-class PaymentMethod(str, Enum):
+class PaymentMethod(StrEnum):
     cash = "cash"
     card = "card"
     check = "check"

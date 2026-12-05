@@ -1,12 +1,13 @@
 from datetime import datetime
+
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.database import get_database
-from app.models.payment import PaymentCreate, PaymentMethod
 from app.models.bill import BillStatus
-from app.services import payment_service, bill_service
+from app.models.payment import PaymentCreate, PaymentMethod
+from app.services import bill_service, payment_service
 from app.views import templates
 
 # ---------------------------------------------------------------------------
@@ -98,9 +99,7 @@ async def api_list_payments(
 
 
 @api_router.post("", status_code=201)
-async def api_create_payment(
-    data: PaymentCreate, db: AsyncDatabase = Depends(get_database)
-):
+async def api_create_payment(data: PaymentCreate, db: AsyncDatabase = Depends(get_database)):
     payment = await payment_service.create_payment(db, data)
     if payment is None:
         raise HTTPException(status_code=404, detail="Bill not found")
@@ -116,8 +115,6 @@ async def api_get_payment(payment_id: str, db: AsyncDatabase = Depends(get_datab
 
 
 @api_router.delete("/{payment_id}", status_code=204)
-async def api_delete_payment(
-    payment_id: str, db: AsyncDatabase = Depends(get_database)
-):
+async def api_delete_payment(payment_id: str, db: AsyncDatabase = Depends(get_database)):
     if not await payment_service.delete_payment(db, payment_id):
         raise HTTPException(status_code=404, detail="Payment not found")

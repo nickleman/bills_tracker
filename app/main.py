@@ -1,11 +1,12 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
-from app.database import connect_db, close_db, get_database
-from app.routes import dashboard, bills, categories, payments, reports
+from app.database import close_db, connect_db, get_database
+from app.routes import bills, categories, dashboard, payments, reports
 from app.services.category_service import ensure_categories
 
 

@@ -1,4 +1,4 @@
-from app.models.bill import Bill, BillCreate, BillUpdate, BillStatus, BillFrequency
+from app.models.bill import Bill, BillCreate, BillFrequency, BillStatus, BillUpdate
 from app.models.payment import Payment, PaymentCreate, PaymentMethod
 
 __all__ = [

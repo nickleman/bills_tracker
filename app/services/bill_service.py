@@ -1,5 +1,5 @@
 import enum
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from bson import ObjectId
@@ -33,10 +33,14 @@ async def _is_recurring_paid_this_cycle(db: AsyncDatabase, bill: Bill) -> bool:
     delta = BillFrequency(bill.frequency).as_delta()
     prev_due = bill.due_date - delta
     threshold = prev_due - timedelta(days=7)
-    return bool(await db.payments.find_one({
-        "bill_id": bill.id,
-        "paid_date": {"$gte": threshold, "$lte": bill.due_date},
-    }))
+    return bool(
+        await db.payments.find_one(
+            {
+                "bill_id": bill.id,
+                "paid_date": {"$gte": threshold, "$lte": bill.due_date},
+            }
+        )
+    )
 
 
 async def get_all_bills(
@@ -122,13 +126,13 @@ async def get_bill(db: AsyncDatabase, bill_id: str) -> Bill | None:
 
 
 async def create_bill(db: AsyncDatabase, data: BillCreate) -> Bill:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     doc = data.model_dump()
     doc["created_at"] = now
     doc["updated_at"] = now
     result = await db.bills.insert_one(doc)
-    created = await db.bills.find_one({"_id": result.inserted_id})
-    return Bill(**created)
+    doc["_id"] = result.inserted_id
+    return Bill(**doc)
 
 
 async def update_bill(db: AsyncDatabase, bill_id: str, data: BillUpdate) -> Bill | None:
@@ -139,7 +143,7 @@ async def update_bill(db: AsyncDatabase, bill_id: str, data: BillUpdate) -> Bill
         updates["autopay_method"] = None
     if not updates:
         return await get_bill(db, bill_id)
-    updates["updated_at"] = datetime.now(timezone.utc)
+    updates["updated_at"] = datetime.now(UTC)
     await db.bills.update_one({"_id": ObjectId(bill_id)}, {"$set": updates})
     return await get_bill(db, bill_id)
 
@@ -147,7 +151,7 @@ async def update_bill(db: AsyncDatabase, bill_id: str, data: BillUpdate) -> Bill
 async def archive_bill(db: AsyncDatabase, bill_id: str) -> Bill | None:
     if not ObjectId.is_valid(bill_id):
         return None
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     # Only touch unarchived bills so re-archiving keeps the original timestamp
     await db.bills.update_one(
         {"_id": ObjectId(bill_id), **ACTIVE},
@@ -161,7 +165,7 @@ async def unarchive_bill(db: AsyncDatabase, bill_id: str) -> Bill | None:
         return None
     await db.bills.update_one(
         {"_id": ObjectId(bill_id)},
-        {"$set": {"archived_at": None, "updated_at": datetime.now(timezone.utc)}},
+        {"$set": {"archived_at": None, "updated_at": datetime.now(UTC)}},
     )
     return await get_bill(db, bill_id)
 
@@ -182,7 +186,7 @@ async def delete_bill(db: AsyncDatabase, bill_id: str) -> DeleteResult:
 
 
 async def get_dashboard_stats(db: AsyncDatabase, days_out: int = 7) -> dict:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     dashboard_window_date = now + timedelta(days=days_out)
 
     total = await db.bills.count_documents(ACTIVE)
@@ -207,11 +211,13 @@ async def get_dashboard_stats(db: AsyncDatabase, days_out: int = 7) -> dict:
         pipeline = [
             {"$match": {"bill_id": {"$in": [bill.id for bill in due_soon]}}},
             {"$sort": {"paid_date": -1}},
-            {"$group": {
-                "_id": "$bill_id",
-                "amount": {"$first": "$amount_paid"},
-                "date": {"$first": "$paid_date"},
-            }},
+            {
+                "$group": {
+                    "_id": "$bill_id",
+                    "amount": {"$first": "$amount_paid"},
+                    "date": {"$first": "$paid_date"},
+                }
+            },
         ]
         async for doc in await db.payments.aggregate(pipeline):
             last_paid[doc["_id"]] = {"amount": doc["amount"], "date": doc["date"]}
