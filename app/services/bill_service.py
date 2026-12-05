@@ -1,11 +1,12 @@
 import enum
 from datetime import datetime, timedelta, timezone
 from typing import Any
+
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
+
 from app.models.bill import (
     Bill,
-    BillCategory,
     BillCreate,
     BillFrequency,
     BillSortKey,
@@ -13,6 +14,7 @@ from app.models.bill import (
     BillUpdate,
     SortDir,
 )
+from app.models.category import OTHER_KEY, CategoryNames
 
 # Matches bills where archived_at is null or missing (legacy documents)
 ACTIVE: dict = {"archived_at": None}
@@ -75,6 +77,7 @@ def sort_and_filter(
     sort: BillSortKey = BillSortKey.due,
     dir: SortDir = SortDir.asc,
     paid_view: bool = False,
+    names: CategoryNames | None = None,
 ) -> list[Bill]:
     """Filter by name substring, then sort. Ties always break by name asc, due date asc."""
     needle = (q or "").strip().casefold()
@@ -86,7 +89,13 @@ def sort_and_filter(
             case BillSortKey.name:
                 return b.name.casefold()
             case BillSortKey.category:
-                return BillCategory(b.category).value
+                if names is None:
+                    return (b.category == OTHER_KEY, b.category.casefold())
+                # Unknown keys display as Other, so they sort with it, last.
+                return (
+                    b.category == OTHER_KEY or b.category not in names,
+                    names[b.category].casefold(),
+                )
             case BillSortKey.due:
                 return b.due_date
             case BillSortKey.amount:

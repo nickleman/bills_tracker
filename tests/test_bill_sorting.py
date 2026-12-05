@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from httpx import AsyncClient
 
 from app.models.base import PyObjectId
-from app.models.bill import Bill, BillCategory, BillSortKey, BillStatus, SortDir
+from app.models.bill import Bill, BillSortKey, BillStatus, SortDir
 from app.services.bill_service import sort_and_filter
 from tests.test_bills import create_bill
 
@@ -15,7 +15,7 @@ def mk(
     name: str,
     amount: float = 10.0,
     day: int = 1,
-    category: BillCategory = BillCategory.other,
+    category: str = "other",
     status: BillStatus = BillStatus.upcoming,
 ) -> Bill:
     return Bill(
@@ -76,9 +76,9 @@ def test_paid_view_treats_all_as_paid():
 
 def test_category_sort_by_value():
     bills = [
-        mk("1", category=BillCategory.utilities),
-        mk("2", category=BillCategory.insurance),
-        mk("3", category=BillCategory.rent),
+        mk("1", category="utilities"),
+        mk("2", category="insurance"),
+        mk("3", category="rent"),
     ]
     assert names(sort_and_filter(bills, sort=BillSortKey.category)) == ["2", "3", "1"]
 

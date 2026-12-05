@@ -35,15 +35,15 @@
     <div class="grid grid-cols-2 gap-4">
       <div>
         <label class="block text-sm font-medium text-slate-700 mb-1" for="category">Category</label>
-        <select id="category" name="category"
-                class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-600">
-          {% for c in categories %}
-          <option value="{{ c.value }}"
-                  {% if bill and bill.category.value == c.value %}selected{% endif %}>
-            {{ c.value | capitalize }}
-          </option>
-          {% endfor %}
-        </select>
+        <input type="text" id="category" name="category" list="category-options"
+               maxlength="40" autocomplete="off"
+               value="{{ cat_names[bill.category] if bill else cat_names['other'] }}"
+               class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-600" />
+        <input type="hidden" name="category_original" value="{{ cat_names[bill.category] if bill else cat_names['other'] }}" />
+        <datalist id="category-options">
+          {% for c in categories %}<option value="{{ c.name }}">{% endfor %}
+        </datalist>
+        <p class="text-xs text-slate-500 mt-1">Pick one or type a new name to add it.</p>
       </div>
       <div>
         <label class="block text-sm font-medium text-slate-700 mb-1" for="status">Status</label>

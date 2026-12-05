@@ -89,16 +89,16 @@ async def test_monthly_page_renders(client, fixed_today):  # noqa: F811
     assert 'data-chart="monthly-total"' in html
     assert 'data-chart="monthly-category"' in html
     chips = re.findall(r'<input[^>]*data-toggle-dataset="(\w+)"[^>]*>', html)
-    assert chips == ["rent", "loan", "utilities", "insurance", "subscription", "other"]
+    assert chips == ["rent", "utilities", "insurance", "other"]
     labels = re.findall(r'data-toggle-dataset="\w+"[^>]*>\s*<span[^>]*></span>\s*(\w+)', html)
-    assert labels == ["Rent", "Loan", "Utilities", "Insurance", "Subscription", "Other"]
+    assert labels == ["Rent", "Utilities", "Insurance", "Other"]
     row = re.search(r"<tr[^>]*>(?:(?!</tr>).)*Utilities(?:(?!</tr>).)*</tr>", html, re.S)
     assert row and "$330.00" in row.group(0) and "$66.00" in row.group(0)
     assert re.search(r'href="/reports/monthly"[^>]*aria-current="page"', html) or re.search(
         r'aria-current="page"[^>]*>\s*Monthly spend', html
     )
     assert 'href="/reports/monthly?range=12m"' in html or 'href="?range=12m"' in html
-    assert _embedded(html, "report-monthly")["category_meta"][5]["category"] == "other"
+    assert _embedded(html, "report-monthly")["category_meta"][-1]["category"] == "other"
     for c in re.findall(r"<canvas[^>]*>", html):
         assert 'role="img"' in c and "aria-label=" in c
     assert "reports_range=6m" in r.headers["set-cookie"]
@@ -208,11 +208,25 @@ async def test_bills_list_filters(client, fixed_today):  # noqa: F811
         assert name in r.text
     r = await client.get("/reports/bills/list?category=insurance")
     assert "Zoo Insurance" in r.text and "Netflix" not in r.text
-    assert (await client.get("/reports/bills/list?category=bogus")).status_code == 422
     assert (await client.get("/reports/bills/list?sort=bogus")).status_code == 422
     assert (await client.get("/reports/bills/list?bill=nope")).status_code == 200
     r = await client.get("/reports/bills/list")
     assert r.headers["hx-push-url"] == "/reports/bills"
+
+
+async def test_unknown_category_means_all_on_web(client, fixed_today):  # noqa: F811
+    await seed_bills(get_database())
+    r = await client.get("/reports/bills/list?category=gone")
+    assert r.status_code == 200
+    for name in ("Electric", "Netflix", "Zoo Insurance"):
+        assert name in r.text
+    assert "category" not in parse_qs(urlsplit(r.headers["hx-push-url"]).query)
+    r = await client.get("/reports/bills?category=gone")
+    assert r.status_code == 200
+    assert "Netflix" in r.text
+    assert not re.search(r'<option value="gone"', r.text)
+    select = re.search(r'<select name="category".*?</select>', r.text, re.S)
+    assert select and "selected" not in select.group(0)  # All is the unselected default
 
 
 async def test_sidebar_only_reports_active(client, fixed_today):  # noqa: F811

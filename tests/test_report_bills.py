@@ -3,7 +3,6 @@ from datetime import date, datetime
 from bson import ObjectId
 
 from app.database import get_database
-from app.models.bill import BillCategory
 from app.models.report import PaymentPoint, RecentPayment
 from app.services import report_service
 from tests.report_fixtures import make_bill, make_payment, seed_bills
@@ -42,7 +41,7 @@ async def test_rows_filters(client):
     db = get_database()
     await seed_bills(db)
     assert names(await report_service.get_bill_rows(db, T, q="NET")) == ["Netflix"]
-    cat = await report_service.get_bill_rows(db, T, category=BillCategory.insurance)
+    cat = await report_service.get_bill_rows(db, T, category="insurance")
     assert names(cat) == ["Zoo Insurance"]
     assert "Old Gym" in names(await report_service.get_bill_rows(db, T, include_archived=True))
 

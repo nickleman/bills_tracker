@@ -4,13 +4,15 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
-from app.database import connect_db, close_db
-from app.routes import dashboard, bills, payments, reports
+from app.database import connect_db, close_db, get_database
+from app.routes import dashboard, bills, categories, payments, reports
+from app.services.category_service import ensure_categories
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await connect_db()
+    await ensure_categories(get_database())
     yield
     await close_db()
 
@@ -30,8 +32,10 @@ app.mount(
 
 app.include_router(dashboard.router)
 app.include_router(bills.web_router)
+app.include_router(categories.web_router)
 app.include_router(payments.web_router)
 app.include_router(reports.web_router)
 app.include_router(bills.api_router, prefix="/api/v1")
+app.include_router(categories.api_router, prefix="/api/v1")
 app.include_router(payments.api_router, prefix="/api/v1")
 app.include_router(reports.api_router, prefix="/api/v1")

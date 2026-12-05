@@ -13,7 +13,7 @@
       {% if bill.archived_at %}
       <span class="inline-block bg-slate-100 text-slate-600 text-xs px-2 py-0.5 rounded-full font-medium mt-1">Archived {{ bill.archived_at | date_fmt }}</span>
       {% endif %}
-      <p class="text-sm text-slate-500 mt-0.5">{{ bill.category.value | capitalize }}</p>
+      <p class="text-sm text-slate-500 mt-0.5">{{ cat_names[bill.category] }}</p>
     </div>
     <div class="flex items-center gap-2">
       <a href="/bills/{{ bill.id }}/edit"

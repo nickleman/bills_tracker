@@ -3,30 +3,6 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app.models.bill import BillCategory
-
-CATEGORY_ORDER: list[BillCategory] = [
-    BillCategory.rent,
-    BillCategory.loan,
-    BillCategory.utilities,
-    BillCategory.insurance,
-    BillCategory.subscription,
-    BillCategory.other,
-]
-
-CATEGORY_COLORS: dict[BillCategory, str] = {
-    BillCategory.rent: "#257de0",
-    BillCategory.loan: "#f2a600",
-    BillCategory.utilities: "#f47230",
-    BillCategory.insurance: "#00b894",
-    BillCategory.subscription: "#ee7fac",
-    BillCategory.other: "#008a17",
-}
-
-
-def category_label(c: BillCategory) -> str:
-    return c.value.title()
-
 
 class MonthPoint(BaseModel):
     month: date
@@ -35,12 +11,12 @@ class MonthPoint(BaseModel):
     projected: float
     is_current: bool
     is_future: bool
-    paid_by_category: dict[BillCategory, float]
-    projected_by_category: dict[BillCategory, float]
+    paid_by_category: dict[str, float]
+    projected_by_category: dict[str, float]
 
 
 class CategoryRow(BaseModel):
-    category: BillCategory
+    category: str
     label: str
     color: str
     last_month: float
@@ -49,17 +25,29 @@ class CategoryRow(BaseModel):
     next_projected: float
 
 
+class CategoryMeta(BaseModel):
+    """One drawn series of the stacked chart; `keys` are the category keys summed into it."""
+
+    category: str
+    label: str
+    color: str
+    keys: list[str]
+
+
 class MonthlyReport(BaseModel):
     start: date
     end: date
     months: list[MonthPoint]
     categories: list[CategoryRow]
+    category_meta: list[CategoryMeta]
+    folded: list[str]
     has_payments: bool
 
 
 class NamedAmount(BaseModel):
     name: str
     amount: float
+    color: str
 
 
 class WeekPoint(BaseModel):
@@ -91,7 +79,7 @@ BillSort = Literal["name", "change", "spend", "recent"]
 class BillRow(BaseModel):
     id: str
     name: str
-    category: BillCategory
+    category: str
     category_label: str
     archived: bool
     last_payment_amount: float | None

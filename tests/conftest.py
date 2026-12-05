@@ -22,6 +22,7 @@ from httpx import AsyncClient, ASGITransport
 
 from app.main import app
 from app.database import connect_db, close_db, get_database
+from app.services.category_service import ensure_categories
 
 
 @pytest_asyncio.fixture
@@ -40,6 +41,9 @@ async def client():
     # Clean slate before each test
     await db.bills.delete_many({})
     await db.payments.delete_many({})
+    await db.categories.delete_many({})
+    await db.meta.delete_many({})
+    await ensure_categories(db)
 
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
@@ -49,4 +53,6 @@ async def client():
     # Clean up after each test and close the connection
     await db.bills.delete_many({})
     await db.payments.delete_many({})
+    await db.categories.delete_many({})
+    await db.meta.delete_many({})
     await close_db()

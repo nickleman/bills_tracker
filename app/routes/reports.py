@@ -6,18 +6,14 @@ from fastapi.responses import HTMLResponse, Response
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.database import get_database
-from app.models.bill import BillCategory
 from app.models.report import (
-    CATEGORY_COLORS,
-    CATEGORY_ORDER,
     BillDetail,
     BillRow,
     BillSort,
     MonthlyReport,
     SummaryReport,
-    category_label,
 )
-from app.services import report_service
+from app.services import category_service, report_service
 from app.services.report_service import RangeKey
 from app.views import query_with, templates
 
@@ -57,16 +53,6 @@ def remember_range(request: Request, response: Response, range_key: RangeKey) ->
         response.set_cookie("reports_range", range_key, max_age=_ONE_YEAR, samesite="lax")
 
 
-def monthly_payload(monthly: MonthlyReport) -> dict[str, Any]:
-    """Embedded JSON for the charts: the report plus all six categories in fixed order."""
-    data = monthly.model_dump(mode="json")
-    data["category_meta"] = [
-        {"category": c.value, "label": category_label(c), "color": CATEGORY_COLORS[c]}
-        for c in CATEGORY_ORDER
-    ]
-    return data
-
-
 @web_router.get("/reports", response_class=HTMLResponse)
 async def overview(
     request: Request,
@@ -82,7 +68,7 @@ async def overview(
         "reports/overview.html",
         {
             "summary": summary.model_dump(mode="json"),
-            "monthly": monthly_payload(monthly),
+            "monthly": monthly.model_dump(mode="json"),
             "has_payments": summary.has_payments,
             "paid_this_month": summary.paid_this_month,
             "paid_this_month_count": summary.paid_this_month_count,
@@ -112,7 +98,7 @@ async def monthly_page(
         request,
         "reports/monthly.html",
         {
-            "monthly": monthly_payload(monthly),
+            "monthly": monthly.model_dump(mode="json"),
             "range_key": range_key,
             "range_labels": RANGE_LABELS,
             "active_tab": "monthly",
@@ -127,14 +113,21 @@ def clean_q(q: str | None) -> str | None:
     return (q or "").strip() or None
 
 
-def parse_category(category: str | None) -> BillCategory | None:
-    """Query value to category: empty means All; anything unknown is a 422."""
+async def parse_category(
+    db: AsyncDatabase, category: str | None, strict: bool = True
+) -> str | None:
+    """Query value to category: empty means All.
+
+    Unknown keys are a 422 when strict (API); otherwise they mean All, so a
+    bookmarked web URL for a since-deleted category still renders.
+    """
     if not category:
         return None
-    try:
-        return BillCategory(category)
-    except ValueError:
-        raise HTTPException(status_code=422, detail="Invalid category") from None
+    if await category_service.get_category(db, category) is None:
+        if strict:
+            raise HTTPException(status_code=422, detail="Invalid category")
+        return None
+    return category
 
 
 async def _list_context(
@@ -148,15 +141,17 @@ async def _list_context(
     bill: str | None,
     range_key: RangeKey,
 ) -> dict[str, Any]:
+    category_key = await parse_category(db, category, strict=False)
     rows = await report_service.get_bill_rows(
         db,
         today,
         q=clean_q(q),
-        category=parse_category(category),
+        category=category_key,
         sort=sort,
         include_archived=archived,
     )
     return {
+        "category": category_key or "",
         "rows": rows,
         "active_count": sum(1 for r in rows if not r.archived),
         "selected_id": bill,
@@ -193,9 +188,8 @@ async def bills_page(
             "detail_json": detail.model_dump(mode="json") if detail else None,
             "range_labels": RANGE_LABELS,
             "active_tab": "bills",
-            "categories": [(c.value, category_label(c)) for c in CATEGORY_ORDER],
+            "categories": [(c.key, c.name) for c in await category_service.list_categories(db)],
             "q": clean_q(q) or "",
-            "category": category or "",
             "sort": sort,
             "archived": archived,
             "oob": False,
@@ -222,6 +216,8 @@ async def bills_list(
     ctx["oob"] = True
     resp = templates.TemplateResponse(request, "reports/_bill_list.html", ctx)
     pushed = {k: v for k, v in request.query_params.items() if v != ""}
+    if not ctx["category"]:
+        pushed.pop("category", None)
     resp.headers["HX-Push-Url"] = "/reports/bills" + query_with(pushed)
     return resp
 
@@ -252,14 +248,19 @@ async def api_monthly(
 @api_router.get("/bills", response_model=list[BillRow])
 async def api_bills(
     q: str | None = None,
-    category: BillCategory | None = None,
+    category: str | None = None,
     sort: BillSort = "name",
     archived: bool = False,
     db: AsyncDatabase = Depends(get_database),
     today: date = Depends(get_today),
 ) -> list[BillRow]:
     return await report_service.get_bill_rows(
-        db, today, q=clean_q(q), category=category, sort=sort, include_archived=archived
+        db,
+        today,
+        q=clean_q(q),
+        category=await parse_category(db, category),
+        sort=sort,
+        include_archived=archived,
     )
 
 

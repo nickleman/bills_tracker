@@ -6,15 +6,6 @@ from app.models.base import PyObjectId
 from app.models.payment import PaymentMethod
 
 
-class BillCategory(str, Enum):
-    utilities = "utilities"
-    rent = "rent"
-    insurance = "insurance"
-    subscription = "subscription"
-    loan = "loan"
-    other = "other"
-
-
 class BillStatus(str, Enum):
     upcoming = "upcoming"
     paid = "paid"
@@ -56,7 +47,7 @@ class BillBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=100, description="Bill name")
     amount: float = Field(..., gt=0, description="Amount due in USD")
     due_date: datetime = Field(..., description="Date the bill is due")
-    category: BillCategory = Field(BillCategory.other, description="Bill category")
+    category: str = Field("other", description="Bill category key")
     status: BillStatus = Field(BillStatus.upcoming, description="Current bill status")
     recurring: bool = Field(False, description="Whether the bill repeats")
     frequency: BillFrequency | None = Field(None, description="Recurrence frequency")
@@ -80,7 +71,7 @@ class BillUpdate(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=100)
     amount: float | None = Field(None, gt=0)
     due_date: datetime | None = None
-    category: BillCategory | None = None
+    category: str | None = None
     status: BillStatus | None = None
     recurring: bool | None = None
     frequency: BillFrequency | None = None

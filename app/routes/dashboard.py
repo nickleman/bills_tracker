@@ -3,7 +3,7 @@ from fastapi.responses import HTMLResponse
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.database import get_database
-from app.services import bill_service
+from app.services import bill_service, category_service
 from app.views import templates
 
 router = APIRouter(tags=["dashboard"])
@@ -21,7 +21,12 @@ async def dashboard(
     effective_days = days if days is not None else (dashboard_days or 7)
 
     stats = await bill_service.get_dashboard_stats(db, days_out=effective_days)
-    resp = templates.TemplateResponse(request, "index.html", {**stats, "days": effective_days})
+    ctx = {
+        **stats,
+        "days": effective_days,
+        "cat_names": await category_service.category_names(db),
+    }
+    resp = templates.TemplateResponse(request, "index.html", ctx)
 
     if days is not None:
         resp.set_cookie("dashboard_days", str(days), max_age=_ONE_YEAR, samesite="lax")
