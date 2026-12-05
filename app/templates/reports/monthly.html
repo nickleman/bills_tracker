@@ -5,7 +5,14 @@
 
 <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-6 flex flex-col gap-4">
   <div class="flex flex-col gap-3">
-    <h2 class="text-base font-semibold text-slate-800">Monthly spend by category</h2>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="text-base font-semibold text-slate-800">Monthly spend by category</h2>
+      {% if monthly.has_payments %}
+      <div class="flex flex-wrap items-center gap-3">
+        {% set trend_chart_id = "chart-monthly-category" %}{% include "reports/_trend_control.html" %}
+      </div>
+      {% endif %}
+    </div>
     {% if monthly.has_payments %}
     <div class="flex flex-wrap gap-2" role="group" aria-label="Categories shown">
       {% for c in monthly.category_meta %}

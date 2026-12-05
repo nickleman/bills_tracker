@@ -29,7 +29,6 @@ async def test_overview_renders(client, fixed_today):  # noqa: F811
         'id="report-summary"',
         'id="report-monthly"',
         'data-chart="monthly-total"',
-        "Trend line (later)",
         "chart.umd.min.js",
         'href="/reports"',
         "Last 12 weeks",

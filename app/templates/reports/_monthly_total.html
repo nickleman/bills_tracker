@@ -7,7 +7,7 @@
     <div class="flex flex-wrap items-center gap-5 text-[13px] text-slate-600">
       <span class="flex items-center gap-1.5"><span aria-hidden="true" class="w-3 h-3 rounded-[3px] bg-green-700"></span>Paid</span>
       <span class="flex items-center gap-1.5"><span aria-hidden="true" class="w-3 h-3 rounded-[3px] bg-green-100 border-[1.5px] border-dashed border-green-700"></span>Projected from recurring bills</span>
-      <label class="flex items-center gap-2 text-[13px] text-slate-500"><input type="checkbox" disabled> Trend line (later)</label>
+      {% set trend_chart_id = "chart-monthly-total" %}{% include "reports/_trend_control.html" %}
     </div>
   </div>
   <div class="relative {{ total_height }}">
