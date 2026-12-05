@@ -47,6 +47,7 @@ class MonthlyReport(BaseModel):
 class NamedAmount(BaseModel):
     name: str
     amount: float
+    color: str
 
 
 class WeekPoint(BaseModel):

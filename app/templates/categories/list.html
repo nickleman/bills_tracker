@@ -48,7 +48,7 @@
         <td class="px-6 py-3">
           <form method="post" action="/categories/{{ cat.key }}/color" class="flex gap-1.5">
             {% for hex in palette %}
-            <button type="submit" name="color" value="{{ hex }}" aria-label="{{ hex }}" title="{{ hex }}"
+            <button type="submit" name="color" value="{{ hex }}" aria-label="Set {{ cat.name }} colour to {{ hex }}" title="{{ hex }}"
                     aria-pressed="{{ 'true' if hex == cat.color else 'false' }}"
                     class="w-5 h-5 rounded-full {% if hex == cat.color %}ring-2 ring-offset-2 ring-slate-700{% else %}hover:ring-2 hover:ring-offset-1 hover:ring-slate-300{% endif %} transition"
                     style="background-color: {{ hex }}"></button>
@@ -58,8 +58,11 @@
         <td class="px-6 py-3 text-right font-semibold text-slate-700">{{ count }}</td>
         <td class="px-6 py-3">
           {% if cat.key != 'other' %}
+          {# the target name is only known client-side: message = parts[0] + target + parts[1] #}
+          {% set parts = ['Move ' ~ count ~ (' bill' if count == 1 else ' bills') ~ ' from ' ~ cat.name ~ ' to ',
+                          ' and delete ' ~ cat.name ~ '?'] | tojson | forceescape %}
           <form method="post" action="/categories/{{ cat.key }}/merge" class="flex items-center gap-2"
-                onsubmit="return confirm({{ ('Move bills from ' ~ cat.name ~ ' to ' ~ '%s' ~ ' and delete ' ~ cat.name ~ '?') | tojson | forceescape }}.replace('%s', this.into.options[this.into.selectedIndex].text))">
+                onsubmit="return confirm({{ parts }}[0] + this.into.options[this.into.selectedIndex].text + {{ parts }}[1])">
             <label class="sr-only" for="into-{{ cat.key }}">Merge {{ cat.name }} into</label>
             <select id="into-{{ cat.key }}" name="into" class="text-sm px-2 py-1 rounded-md border border-slate-200 bg-white">
               {% for other in categories if other.key != cat.key %}

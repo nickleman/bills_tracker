@@ -1,6 +1,7 @@
 from datetime import datetime
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from pydantic import ValidationError
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.database import get_database
@@ -134,18 +135,22 @@ async def bills_create(
     freq = BillFrequency(frequency) if frequency in [f.value for f in BillFrequency] else None
     ap_method = PaymentMethod(autopay_method) if is_autopay and autopay_method in [m.value for m in PaymentMethod] else None
 
-    bill_data = BillCreate(
-        name=name,
-        amount=amount,
-        due_date=due_dt,
-        category=OTHER_KEY,
-        status=status,
-        recurring=is_recurring,
-        frequency=freq,
-        autopay=is_autopay,
-        autopay_method=ap_method,
-        notes=notes or None,
-    )
+    try:
+        bill_data = BillCreate(
+            name=name,
+            amount=amount,
+            due_date=due_dt,
+            category=OTHER_KEY,
+            status=status,
+            recurring=is_recurring,
+            frequency=freq,
+            autopay=is_autopay,
+            autopay_method=ap_method,
+            notes=notes or None,
+        )
+    except ValidationError as exc:
+        detail = exc.errors(include_url=False, include_context=False)
+        raise HTTPException(status_code=422, detail=detail) from None
     bill_data.category = await _resolve_category(db, category)
     await bill_service.create_bill(db, bill_data)
     return RedirectResponse(url="/bills", status_code=303)
@@ -205,6 +210,7 @@ async def bills_update(
     amount: float = Form(...),
     due_date: str = Form(...),
     category: str = Form(""),
+    category_original: str | None = Form(None),
     status: BillStatus = Form(BillStatus.upcoming),
     recurring: str = Form("off"),
     frequency: str | None = Form(None),
@@ -226,7 +232,7 @@ async def bills_update(
         name=name,
         amount=amount,
         due_date=due_dt,
-        category=OTHER_KEY,
+        category=None,
         status=status,
         recurring=recurring == "on",
         frequency=freq,
@@ -236,7 +242,11 @@ async def bills_update(
     )
     if not await bill_service.get_bill(db, bill_id):
         raise HTTPException(status_code=404, detail="Bill not found")
-    update_data.category = await _resolve_category(db, category)
+    # An untouched field means "keep the bill's category": the name it was
+    # rendered with may since have been merged or renamed, and re-resolving
+    # it would resurrect the old category.
+    if category != category_original:
+        update_data.category = await _resolve_category(db, category)
     await bill_service.update_bill(db, bill_id, update_data)
     return RedirectResponse(url=f"/bills/{bill_id}", status_code=303)
 

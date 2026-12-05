@@ -168,3 +168,79 @@ async def test_hostile_name_escaped(client: AsyncClient):
     html = (await client.get("/bills/new")).text
     assert "&lt;script&gt;" in html
     assert "<script>x" not in html
+
+
+async def _stored(db, bid: str) -> str:
+    from bson import ObjectId
+
+    doc = await db.bills.find_one({"_id": ObjectId(bid)})
+    assert doc is not None
+    return doc["category"]
+
+
+async def test_edit_form_has_category_original(client: AsyncClient):
+    bid = await _bill(get_database(), "credit_card")
+    html = (await client.get(f"/bills/{bid}/edit")).text
+    assert 'name="category_original" value="Credit Card"' in html
+    assert 'name="category_original" value="Other"' in (await client.get("/bills/new")).text
+
+
+async def test_stale_form_after_merge_keeps_bill(client: AsyncClient):
+    db = get_database()
+    typo = await category_service.create_category(db, "Typo")
+    bid = await _bill(db, typo.key)
+    await category_service.merge_category(db, typo.key, "medical")
+    before = await _count(db)
+    r = await client.post(
+        f"/bills/{bid}/edit",
+        data={**FORM, "category": "Typo", "category_original": "Typo"},
+    )
+    assert r.status_code == 303
+    assert await _stored(db, bid) == "medical"
+    assert await category_service.get_category(db, "typo") is None
+    assert await _count(db) == before
+
+
+async def test_stale_form_after_rename_keeps_bill(client: AsyncClient):
+    db = get_database()
+    bid = await _bill(db, "taxes")
+    await category_service.update_category(db, "taxes", name="Tax")
+    before = await _count(db)
+    r = await client.post(
+        f"/bills/{bid}/edit",
+        data={**FORM, "category": "Taxes", "category_original": "Taxes"},
+    )
+    assert r.status_code == 303
+    assert await _stored(db, bid) == "taxes"
+    assert await _count(db) == before
+
+
+async def test_changed_category_still_applies(client: AsyncClient):
+    db = get_database()
+    bid = await _bill(db, "taxes")
+    r = await client.post(
+        f"/bills/{bid}/edit",
+        data={**FORM, "category": "Medical", "category_original": "Taxes"},
+    )
+    assert r.status_code == 303
+    assert await _stored(db, bid) == "medical"
+
+
+async def test_edit_nonexistent_bill_creates_no_category(client: AsyncClient):
+    db = get_database()
+    before = await _count(db)
+    r = await client.post(
+        f"/bills/{'a' * 24}/edit",
+        data={**FORM, "category": "Brand New", "category_original": "Other"},
+    )
+    assert r.status_code == 404
+    assert await _count(db) == before
+
+
+async def test_create_invalid_recurring_creates_no_category(client: AsyncClient):
+    db = get_database()
+    before = await _count(db)
+    r = await client.post("/bills", data={**FORM, "category": "Ghost", "recurring": "on"})
+    assert r.status_code >= 400
+    assert await category_service.get_category(db, "ghost") is None
+    assert await _count(db) == before

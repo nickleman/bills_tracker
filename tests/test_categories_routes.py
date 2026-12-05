@@ -1,3 +1,5 @@
+import html as html_lib
+import json
 import re
 from datetime import UTC, datetime, timedelta
 
@@ -58,12 +60,28 @@ async def test_other_row_has_no_merge_or_delete(client: AsyncClient):
     assert "/categories/other/rename" in other
 
 
+def _confirm_parts(row: str) -> list[str]:
+    attr = re.search(r'onsubmit="([^"]*)"', row)
+    assert attr
+    call = re.search(r"confirm\((\[.*?\])\[0\]", html_lib.unescape(attr.group(1)))
+    assert call
+    return json.loads(call.group(1))
+
+
 async def test_merge_select_excludes_own_and_confirm(client: AsyncClient):
+    db = get_database()
+    await _bill(db, "rent")
+    await _bill(db, "rent")
+    await _bill(db, "taxes")
     html = (await client.get("/categories")).text
     rent = _row(html, "rent")
     assert '<option value="rent"' not in rent
     assert '<option value="taxes"' in rent
-    assert "onsubmit=" in rent and "Move bills from Rent to" in rent
+    before, after = _confirm_parts(rent)
+    assert before + "Taxes" + after == "Move 2 bills from Rent to Taxes and delete Rent?"
+    before, after = _confirm_parts(_row(html, "taxes"))
+    assert before + "Rent" + after == "Move 1 bill from Taxes to Rent and delete Taxes?"
+    assert "%s" not in rent
 
 
 async def test_swatches(client: AsyncClient):
@@ -72,7 +90,7 @@ async def test_swatches(client: AsyncClient):
     assert len(re.findall(r'formaction="/categories/rent/color"|name="color"', rent)) >= 8
     for hex_ in PALETTE:
         assert f'value="{hex_}"' in rent
-        assert f'aria-label="{hex_}"' in rent
+        assert f'aria-label="Set Rent colour to {hex_}"' in rent
     assert rent.count('aria-pressed="true"') == 1
     assert re.search(
         r'aria-pressed="true"[^>]*value="#257de0"|value="#257de0"[^>]*aria-pressed="true"', rent

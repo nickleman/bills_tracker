@@ -113,12 +113,20 @@ def clean_q(q: str | None) -> str | None:
     return (q or "").strip() or None
 
 
-async def parse_category(db: AsyncDatabase, category: str | None) -> str | None:
-    """Query value to category: empty means All; anything unknown is a 422."""
+async def parse_category(
+    db: AsyncDatabase, category: str | None, strict: bool = True
+) -> str | None:
+    """Query value to category: empty means All.
+
+    Unknown keys are a 422 when strict (API); otherwise they mean All, so a
+    bookmarked web URL for a since-deleted category still renders.
+    """
     if not category:
         return None
     if await category_service.get_category(db, category) is None:
-        raise HTTPException(status_code=422, detail="Invalid category")
+        if strict:
+            raise HTTPException(status_code=422, detail="Invalid category")
+        return None
     return category
 
 
@@ -133,15 +141,17 @@ async def _list_context(
     bill: str | None,
     range_key: RangeKey,
 ) -> dict[str, Any]:
+    category_key = await parse_category(db, category, strict=False)
     rows = await report_service.get_bill_rows(
         db,
         today,
         q=clean_q(q),
-        category=await parse_category(db, category),
+        category=category_key,
         sort=sort,
         include_archived=archived,
     )
     return {
+        "category": category_key or "",
         "rows": rows,
         "active_count": sum(1 for r in rows if not r.archived),
         "selected_id": bill,
@@ -180,7 +190,6 @@ async def bills_page(
             "active_tab": "bills",
             "categories": [(c.key, c.name) for c in await category_service.list_categories(db)],
             "q": clean_q(q) or "",
-            "category": category or "",
             "sort": sort,
             "archived": archived,
             "oob": False,
@@ -207,6 +216,8 @@ async def bills_list(
     ctx["oob"] = True
     resp = templates.TemplateResponse(request, "reports/_bill_list.html", ctx)
     pushed = {k: v for k, v in request.query_params.items() if v != ""}
+    if not ctx["category"]:
+        pushed.pop("category", None)
     resp.headers["HX-Push-Url"] = "/reports/bills" + query_with(pushed)
     return resp
 

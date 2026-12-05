@@ -8,19 +8,6 @@ window.reportCharts = window.reportCharts || {};
   var METHOD = "#64748b";
   var INK = "#475569";
   var GRID = "#e2e8f0";
-  // Category colours come from the server (report-monthly `categories`);
-  // the overview's category-bars chart looks them up by display name.
-  // Names folded into Other (or unknown) fall back to Other's colour.
-  var CATEGORY_COLORS = {};
-  var OTHER_COLOR = METHOD;
-  (function () {
-    var src = document.getElementById("report-monthly");
-    if (!src) return;
-    JSON.parse(src.textContent).category_meta.forEach(function (c) {
-      CATEGORY_COLORS[c.label] = c.color;
-      if (c.category === "other") OTHER_COLOR = c.color;
-    });
-  })();
 
   function hexAlpha(hex, a) {
     var n = parseInt(hex.slice(1), 16);
@@ -176,7 +163,7 @@ window.reportCharts = window.reportCharts || {};
       var rows = data.category_totals;
       return bars(true, rows.map(function (r) { return r.name; }),
         rows.map(function (r) { return r.amount; }),
-        rows.map(function (r) { return CATEGORY_COLORS[r.name] || OTHER_COLOR; }), dollars);
+        rows.map(function (r) { return r.color; }), dollars);
     },
     "weekly": function (data) {
       return bars(false, data.weekly.map(function (w) { return w.label; }),

@@ -300,6 +300,9 @@ async def get_monthly_report(
             )
         )
     meta, folded = fold_categories(chart_totals, cats)
+    # Rows follow the chart: a drawn category shows its display colour.
+    shown = {m.category: m.color for m in meta if m.category != OTHER_KEY}
+    rows = [r.model_copy(update={"color": shown.get(r.category, r.color)}) for r in rows]
     return MonthlyReport(
         start=start,
         end=end,
@@ -317,6 +320,8 @@ async def get_summary_report(
     monthly = await get_monthly_report(db, start, end, today)
     bills = await _load_bills(db)
     names = await category_names(db)
+    stored = {c.key: c.color for c in await list_categories(db)}
+    shown = {m.category: m.color for m in monthly.category_meta if m.category != OTHER_KEY}
     cur = month_start(today)
     prev = cur - relativedelta(months=1)
     by_month = {m.month: m for m in monthly.months}
@@ -351,7 +356,7 @@ async def get_summary_report(
         projected_next_month=by_month[next_month].projected,
         monthly_average=round(avg, 2),
         category_totals=[
-            NamedAmount(name=names[c], amount=round(v, 2))
+            NamedAmount(name=names[c], amount=round(v, 2), color=shown.get(c) or stored[c])
             for c, v in sorted(cat_totals.items(), key=lambda kv: -kv[1])
             if v
         ],

@@ -151,7 +151,8 @@ async def test_by_bill_filter_dynamic(client, fixed_today):  # noqa: F811
         and "B credit_card" not in r.text.split("<select")[1].split("</select>")[1]
     )
     assert "Credit Card</option>" in r.text
-    assert (await client.get("/reports/bills?category=nope")).status_code == 422
+    r = await client.get("/reports/bills?category=nope")  # web: unknown means All
+    assert r.status_code == 200 and "B medical" in r.text and "B credit_card" in r.text
     assert (await client.get("/api/v1/reports/bills?category=nope")).status_code == 422
     api = (await client.get("/api/v1/reports/bills?category=credit_card")).json()
     assert [b["name"] for b in api] == ["B credit_card"]
@@ -168,3 +169,60 @@ async def test_category_json_escaped(client, fixed_today):  # noqa: F811
         assert m
         meta = json.loads(m.group(1))["category_meta"]
         assert "</script><script>x" in [x["label"] for x in meta]
+
+
+async def _shared_colour_pair() -> tuple[str, str]:
+    db = get_database()
+    a = await category_service.create_category(db, "Aaa", color=PALETTE[0])
+    b = await category_service.create_category(db, "Bbb", color=PALETTE[0])
+    await _paid(a.key, 50.0)
+    await _paid(b.key, 30.0)
+    return a.key, b.key
+
+
+async def test_row_colours_match_chart_display_colours(client):
+    ka, kb = await _shared_colour_pair()
+    m = await report_service.get_monthly_report(get_database(), START, END, T)
+    meta = {x.category: x.color for x in m.category_meta}
+    rows = {r.category: r.color for r in m.categories}
+    assert rows[ka] == meta[ka] == PALETTE[0]
+    assert rows[kb] == meta[kb] != PALETTE[0]
+
+
+async def test_summary_totals_carry_colours(client):
+    ka, kb = await _shared_colour_pair()
+    db = get_database()
+    m = await report_service.get_monthly_report(db, START, END, T)
+    s = await report_service.get_summary_report(db, START, END, T)
+    meta = {x.label: x.color for x in m.category_meta}
+    colours = {c.name: c.color for c in s.category_totals}
+    assert colours == {"Aaa": meta["Aaa"], "Bbb": meta["Bbb"]}
+    assert colours["Aaa"] != colours["Bbb"]
+    api = (await client.get("/api/v1/reports/summary")).json()
+    assert all("color" in c for c in api["category_totals"])
+
+
+async def test_undrawn_category_keeps_stored_colour(client):
+    await _seed_nine()  # CatH and CatI fold into Other
+    db = get_database()
+    s = await report_service.get_summary_report(db, START, END, T)
+    stored = await category_service.colors(db)
+    by_name = {c.name: c.color for c in s.category_totals}
+    h = next(k for k in stored if k.startswith("cath"))
+    assert by_name["CatH"] == stored[h]
+    m = await report_service.get_monthly_report(db, START, END, T)
+    row = next(r for r in m.categories if r.label == "CatH")
+    assert row.color == stored[h]
+
+
+async def test_clash_with_other_gets_distinct_display_colour(client):
+    db = get_database()
+    c = await category_service.create_category(db, "Greenish", color="#008a17")
+    await _paid(c.key, 20.0)
+    m = await report_service.get_monthly_report(db, START, END, T)
+    meta = {x.category: x.color for x in m.category_meta}
+    assert meta["other"] == "#008a17"
+    assert meta[c.key] != "#008a17"
+    assert next(r for r in m.categories if r.category == c.key).color == meta[c.key]
+    s = await report_service.get_summary_report(db, START, END, T)
+    assert next(x for x in s.category_totals if x.name == "Greenish").color == meta[c.key]

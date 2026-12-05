@@ -1,9 +1,10 @@
 import enum
 from datetime import datetime, timedelta, timezone
 from typing import Any
+
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
-from app.models.category import OTHER_KEY, CategoryNames
+
 from app.models.bill import (
     Bill,
     BillCreate,
@@ -13,6 +14,7 @@ from app.models.bill import (
     BillUpdate,
     SortDir,
 )
+from app.models.category import OTHER_KEY, CategoryNames
 
 # Matches bills where archived_at is null or missing (legacy documents)
 ACTIVE: dict = {"archived_at": None}

@@ -208,11 +208,25 @@ async def test_bills_list_filters(client, fixed_today):  # noqa: F811
         assert name in r.text
     r = await client.get("/reports/bills/list?category=insurance")
     assert "Zoo Insurance" in r.text and "Netflix" not in r.text
-    assert (await client.get("/reports/bills/list?category=bogus")).status_code == 422
     assert (await client.get("/reports/bills/list?sort=bogus")).status_code == 422
     assert (await client.get("/reports/bills/list?bill=nope")).status_code == 200
     r = await client.get("/reports/bills/list")
     assert r.headers["hx-push-url"] == "/reports/bills"
+
+
+async def test_unknown_category_means_all_on_web(client, fixed_today):  # noqa: F811
+    await seed_bills(get_database())
+    r = await client.get("/reports/bills/list?category=gone")
+    assert r.status_code == 200
+    for name in ("Electric", "Netflix", "Zoo Insurance"):
+        assert name in r.text
+    assert "category" not in parse_qs(urlsplit(r.headers["hx-push-url"]).query)
+    r = await client.get("/reports/bills?category=gone")
+    assert r.status_code == 200
+    assert "Netflix" in r.text
+    assert not re.search(r'<option value="gone"', r.text)
+    select = re.search(r'<select name="category".*?</select>', r.text, re.S)
+    assert select and "selected" not in select.group(0)  # All is the unselected default
 
 
 async def test_sidebar_only_reports_active(client, fixed_today):  # noqa: F811
