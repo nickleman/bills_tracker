@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
-from app.models.category import CategoryNames
+from app.models.category import OTHER_KEY, CategoryNames
 from app.models.bill import (
     Bill,
     BillCreate,
@@ -87,7 +87,13 @@ def sort_and_filter(
             case BillSortKey.name:
                 return b.name.casefold()
             case BillSortKey.category:
-                return (names[b.category] if names is not None else b.category).casefold()
+                if names is None:
+                    return (b.category == OTHER_KEY, b.category.casefold())
+                # Unknown keys display as Other, so they sort with it, last.
+                return (
+                    b.category == OTHER_KEY or b.category not in names,
+                    names[b.category].casefold(),
+                )
             case BillSortKey.due:
                 return b.due_date
             case BillSortKey.amount:

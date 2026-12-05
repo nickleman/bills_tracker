@@ -144,15 +144,23 @@ async def test_unknown_key_shows_other(client: AsyncClient):
     assert "Other" in (await client.get("/bills")).text
 
 
-async def test_category_sort_by_name(client: AsyncClient):
+async def test_category_sort_by_name_other_last(client: AsyncClient):
     db = get_database()
     await category_service.update_category(db, "rent", name="Apartment")
-    await _bill(db, "taxes", "t")
-    await _bill(db, "credit_card", "c")
-    await _bill(db, "rent", "r")
+    for key, name in (
+        ("other", "b-other"),
+        ("taxes", "b-taxes"),
+        ("gone", "b-gone"),
+        ("credit_card", "b-card"),
+        ("rent", "b-rent"),
+    ):
+        await _bill(db, key, name)
     html = (await client.get("/bills/table?sort=category")).text
-    pos = [html.index(n) for n in ("Apartment", "Credit Card", "Taxes")]
+    order = ["b-rent", "b-card", "b-taxes", "b-gone", "b-other"]  # ties break by name
+    pos = [html.index(n) for n in order]
     assert pos == sorted(pos)
+    html = (await client.get("/bills/table?sort=category&dir=desc")).text
+    assert html.index("b-other") < html.index("b-rent")
 
 
 async def test_hostile_name_escaped(client: AsyncClient):
