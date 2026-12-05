@@ -163,3 +163,17 @@ async def test_summary_tiles_ignore_range(client: AsyncClient, fixed_today) -> N
     assert base["last_month"] == 70
     assert base["projected_next_month"] > 0
     assert {k: past[k] for k in keys} == {k: base[k] for k in keys}
+
+
+async def test_category_last_month_ignores_range(client: AsyncClient, fixed_today) -> None:  # noqa: F811
+    db = get_database()
+    bid = await make_bill(db, category="utilities")
+    await make_payment(db, bid, datetime(2025, 2, 2), 10)
+    await make_payment(db, bid, datetime(2026, 11, 5), 70)
+
+    async def last(query: str) -> float:
+        body = (await client.get(f"{BASE}/monthly?{query}")).json()
+        return {c["category"]: c for c in body["categories"]}["utilities"]["last_month"]
+
+    assert await last("range=12m") == 70
+    assert await last("range=custom&from=2025-01&to=2025-03") == 70

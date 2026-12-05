@@ -278,6 +278,25 @@ async def month_options(db: AsyncDatabase, today: date) -> list[date]:
     return month_starts(min(first, cur), cur)
 
 
+async def _recent_paid(
+    db: AsyncDatabase, bills: dict[str, Bill], known: Mapping[str, Any], today: date
+) -> tuple[dict[date, dict[str, float]], dict[date, int]]:
+    """Per-category paid totals and payment counts for last and this calendar month,
+    independent of the report range (which may exclude them)."""
+    cur = month_start(today)
+    prev = cur - relativedelta(months=1)
+    paid: dict[date, dict[str, float]] = {prev: defaultdict(float), cur: defaultdict(float)}
+    counts: dict[date, int] = {prev: 0, cur: 0}
+    async for p in db.payments.find({"paid_date": _bounds(prev, month_end(cur))}):
+        bill = bills.get(str(p["bill_id"]))
+        if bill is None:
+            continue
+        m = month_start(p["paid_date"].date())
+        paid[m][_rk(bill.category, known)] += p["amount_paid"]
+        counts[m] += 1
+    return paid, counts
+
+
 async def get_projection(db: AsyncDatabase, today: date) -> dict[date, dict[str, float]]:
     cur = month_start(today)
     known = await category_names(db)
@@ -351,6 +370,7 @@ async def get_monthly_report(
 
     complete = await _complete_months(db, start, end, cur)
     prev = cur - relativedelta(months=1)
+    recent, _ = await _recent_paid(db, bills, known, today)
     next_month = cur + relativedelta(months=1)
     rows: list[CategoryRow] = []
     for cat in cats:
@@ -367,7 +387,7 @@ async def get_monthly_report(
                 category=c,
                 label=cat.name,
                 color=cat.color,
-                last_month=round(paid[prev].get(c, 0) if prev in paid else 0, 2),
+                last_month=round(recent[prev].get(c, 0), 2),
                 monthly_average=round(avg, 2),
                 total=round(total, 2),
                 next_projected=round(nxt, 2),
@@ -401,17 +421,10 @@ async def get_summary_report(
     by_month = {m.month: m for m in monthly.months}
     next_month = cur + relativedelta(months=1)
     # The headline tiles always describe today's months, whatever the range.
-    cur_count = 0
-    paid_this_month = 0.0
-    paid_last_month = 0.0
-    async for p in db.payments.find({"paid_date": _bounds(prev, month_end(cur))}):
-        if str(p["bill_id"]) not in bills:
-            continue
-        if month_start(p["paid_date"].date()) == cur:
-            paid_this_month += p["amount_paid"]
-            cur_count += 1
-        else:
-            paid_last_month += p["amount_paid"]
+    recent, counts = await _recent_paid(db, bills, names, today)
+    paid_this_month = sum(recent[cur].values())
+    paid_last_month = sum(recent[prev].values())
+    cur_count = counts[cur]
     projection = await get_projection(db, today)
     projected_next = round(sum(projection[next_month].values()), 2)
     cat_totals: dict[str, float] = defaultdict(float)
