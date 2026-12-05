@@ -5,3 +5,18 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!el.value) el.value = today;
   });
 });
+
+// Close <details data-popover> on an outside click or Escape. Delegated, so it
+// also covers popovers swapped in by htmx.
+document.addEventListener("click", (e) => {
+  document.querySelectorAll("details[data-popover][open]").forEach((d) => {
+    if (!d.contains(e.target)) d.open = false;
+  });
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  document.querySelectorAll("details[data-popover][open]").forEach((d) => {
+    d.open = false;
+    d.querySelector("summary")?.focus();
+  });
+});
