@@ -34,7 +34,7 @@
         <td class="px-6 py-3 font-medium text-slate-800">
           <a href="/bills/{{ bill.id }}" class="hover:text-green-700 transition">{{ bill.name }}</a>
         </td>
-        <td class="px-6 py-3 text-slate-500">{{ bill.category.value | capitalize }}</td>
+        <td class="px-6 py-3 text-slate-500">{{ cat_names[bill.category] }}</td>
         <td class="px-6 py-3 text-slate-600">{{ bill.due_date | date_fmt }}</td>
         <td class="px-6 py-3 text-right font-semibold">{{ bill.amount | currency }}</td>
         <td class="px-6 py-3 text-center">

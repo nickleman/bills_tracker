@@ -1,7 +1,6 @@
 from datetime import date, datetime
 
 from app.database import get_database
-from app.models.bill import BillCategory
 from app.services import report_service
 from tests.report_fixtures import make_bill, make_payment, seed_monthly
 
@@ -20,18 +19,18 @@ async def test_monthly_report_6m(client):
     assert [m.paid for m in r.months] == [100, 110, 300, 0, 1620, 1500, 0, 0, 0]
     assert [m.projected for m in r.months] == [0, 0, 0, 0, 0, 110, 1610, 1610, 1610]
     assert r.months[5].is_current and r.months[6].is_future
-    assert r.months[2].paid_by_category[BillCategory.insurance] == 300
+    assert r.months[2].paid_by_category["insurance"] == 300
     assert len(r.months[0].projected_by_category) == 6
     rows = {c.category: c for c in r.categories}
     assert [c.category for c in r.categories] == [
-        BillCategory.rent,
-        BillCategory.utilities,
-        BillCategory.insurance,
+        "rent",
+        "utilities",
+        "insurance",
     ]
-    u = rows[BillCategory.utilities]
+    u = rows["utilities"]
     assert (u.last_month, u.monthly_average, u.total, u.next_projected) == (120, 66, 330, 110)
-    assert (rows[BillCategory.rent].monthly_average, rows[BillCategory.rent].total) == (300, 3000)
-    assert rows[BillCategory.insurance].next_projected == 0
+    assert (rows["rent"].monthly_average, rows["rent"].total) == (300, 3000)
+    assert rows["insurance"].next_projected == 0
     assert r.has_payments is True
 
 
@@ -189,8 +188,8 @@ async def test_projection_uses_bill_amount_without_payments_and_skips_paid_nonre
     assert sorted(proj) == [
         date(2026, 12, 1), date(2027, 1, 1), date(2027, 2, 1), date(2027, 3, 1),
     ]  # fmt: skip
-    assert proj[date(2026, 12, 1)][BillCategory.subscription] == 0
+    assert proj[date(2026, 12, 1)]["subscription"] == 0
     for m in (date(2027, 1, 1), date(2027, 2, 1), date(2027, 3, 1)):
-        assert proj[m][BillCategory.subscription] == 40
-        assert proj[m][BillCategory.other] == 0
+        assert proj[m]["subscription"] == 40
+        assert proj[m]["other"] == 0
         assert len(proj[m]) == 6

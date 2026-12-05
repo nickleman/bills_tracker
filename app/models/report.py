@@ -3,29 +3,21 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app.models.bill import BillCategory
+# Temporary: Task 4 replaces these with user-managed categories.
+CATEGORY_ORDER: list[str] = ["rent", "loan", "utilities", "insurance", "subscription", "other"]
 
-CATEGORY_ORDER: list[BillCategory] = [
-    BillCategory.rent,
-    BillCategory.loan,
-    BillCategory.utilities,
-    BillCategory.insurance,
-    BillCategory.subscription,
-    BillCategory.other,
-]
-
-CATEGORY_COLORS: dict[BillCategory, str] = {
-    BillCategory.rent: "#257de0",
-    BillCategory.loan: "#f2a600",
-    BillCategory.utilities: "#f47230",
-    BillCategory.insurance: "#00b894",
-    BillCategory.subscription: "#ee7fac",
-    BillCategory.other: "#008a17",
+CATEGORY_COLORS: dict[str, str] = {
+    "rent": "#257de0",
+    "loan": "#f2a600",
+    "utilities": "#f47230",
+    "insurance": "#00b894",
+    "subscription": "#ee7fac",
+    "other": "#008a17",
 }
 
 
-def category_label(c: BillCategory) -> str:
-    return c.value.title()
+def category_label(c: str) -> str:
+    return c.title()
 
 
 class MonthPoint(BaseModel):
@@ -35,12 +27,12 @@ class MonthPoint(BaseModel):
     projected: float
     is_current: bool
     is_future: bool
-    paid_by_category: dict[BillCategory, float]
-    projected_by_category: dict[BillCategory, float]
+    paid_by_category: dict[str, float]
+    projected_by_category: dict[str, float]
 
 
 class CategoryRow(BaseModel):
-    category: BillCategory
+    category: str
     label: str
     color: str
     last_month: float
@@ -91,7 +83,7 @@ BillSort = Literal["name", "change", "spend", "recent"]
 class BillRow(BaseModel):
     id: str
     name: str
-    category: BillCategory
+    category: str
     category_label: str
     archived: bool
     last_payment_amount: float | None

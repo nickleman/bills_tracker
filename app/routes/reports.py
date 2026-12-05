@@ -6,7 +6,6 @@ from fastapi.responses import HTMLResponse, Response
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.database import get_database
-from app.models.bill import BillCategory
 from app.models.report import (
     CATEGORY_COLORS,
     CATEGORY_ORDER,
@@ -61,7 +60,7 @@ def monthly_payload(monthly: MonthlyReport) -> dict[str, Any]:
     """Embedded JSON for the charts: the report plus all six categories in fixed order."""
     data = monthly.model_dump(mode="json")
     data["category_meta"] = [
-        {"category": c.value, "label": category_label(c), "color": CATEGORY_COLORS[c]}
+        {"category": c, "label": category_label(c), "color": CATEGORY_COLORS[c]}
         for c in CATEGORY_ORDER
     ]
     return data
@@ -127,14 +126,13 @@ def clean_q(q: str | None) -> str | None:
     return (q or "").strip() or None
 
 
-def parse_category(category: str | None) -> BillCategory | None:
+def parse_category(category: str | None) -> str | None:
     """Query value to category: empty means All; anything unknown is a 422."""
     if not category:
         return None
-    try:
-        return BillCategory(category)
-    except ValueError:
-        raise HTTPException(status_code=422, detail="Invalid category") from None
+    if category not in CATEGORY_ORDER:
+        raise HTTPException(status_code=422, detail="Invalid category")
+    return category
 
 
 async def _list_context(
@@ -193,7 +191,7 @@ async def bills_page(
             "detail_json": detail.model_dump(mode="json") if detail else None,
             "range_labels": RANGE_LABELS,
             "active_tab": "bills",
-            "categories": [(c.value, category_label(c)) for c in CATEGORY_ORDER],
+            "categories": [(c, category_label(c)) for c in CATEGORY_ORDER],
             "q": clean_q(q) or "",
             "category": category or "",
             "sort": sort,
@@ -252,14 +250,14 @@ async def api_monthly(
 @api_router.get("/bills", response_model=list[BillRow])
 async def api_bills(
     q: str | None = None,
-    category: BillCategory | None = None,
+    category: str | None = None,
     sort: BillSort = "name",
     archived: bool = False,
     db: AsyncDatabase = Depends(get_database),
     today: date = Depends(get_today),
 ) -> list[BillRow]:
     return await report_service.get_bill_rows(
-        db, today, q=clean_q(q), category=category, sort=sort, include_archived=archived
+        db, today, q=clean_q(q), category=parse_category(category), sort=sort, include_archived=archived
     )
 
 

@@ -3,9 +3,9 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
+from app.models.category import CategoryNames
 from app.models.bill import (
     Bill,
-    BillCategory,
     BillCreate,
     BillFrequency,
     BillSortKey,
@@ -75,6 +75,7 @@ def sort_and_filter(
     sort: BillSortKey = BillSortKey.due,
     dir: SortDir = SortDir.asc,
     paid_view: bool = False,
+    names: CategoryNames | None = None,
 ) -> list[Bill]:
     """Filter by name substring, then sort. Ties always break by name asc, due date asc."""
     needle = (q or "").strip().casefold()
@@ -86,7 +87,7 @@ def sort_and_filter(
             case BillSortKey.name:
                 return b.name.casefold()
             case BillSortKey.category:
-                return BillCategory(b.category).value
+                return (names[b.category] if names is not None else b.category).casefold()
             case BillSortKey.due:
                 return b.due_date
             case BillSortKey.amount:

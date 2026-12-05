@@ -9,7 +9,7 @@ from bson.errors import InvalidId
 from dateutil.relativedelta import relativedelta
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.models.bill import Bill, BillCategory, BillFrequency, BillStatus
+from app.models.bill import Bill, BillFrequency, BillStatus
 from app.models.payment import PaymentMethod
 from app.models.report import (
     CATEGORY_COLORS,
@@ -116,7 +116,12 @@ def average_of_last(amounts_newest_first: list[float], n: int = 3) -> float | No
 # --- async builders -------------------------------------------------------
 
 
-def _zero() -> dict[BillCategory, float]:
+def _rk(key: str) -> str:
+    """Temporary (Task 4 replaces): keys outside the fixed six fold into other."""
+    return key if key in CATEGORY_ORDER else "other"
+
+
+def _zero() -> dict[str, float]:
     return {c: 0.0 for c in CATEGORY_ORDER}
 
 
@@ -155,7 +160,7 @@ async def get_range(db: AsyncDatabase, key: RangeKey, today: date) -> tuple[date
     return resolve_range(key, today, earliest)
 
 
-async def get_projection(db: AsyncDatabase, today: date) -> dict[date, dict[BillCategory, float]]:
+async def get_projection(db: AsyncDatabase, today: date) -> dict[date, dict[str, float]]:
     cur = month_start(today)
     out = {cur + relativedelta(months=i): _zero() for i in range(4)}
     horizon = horizon_end(today)
@@ -172,7 +177,7 @@ async def get_projection(db: AsyncDatabase, today: date) -> dict[date, dict[Bill
         avg = average_of_last(amounts.get(str(bill.id), []))
         amount = avg if avg is not None else bill.amount
         for occ in project_occurrences(bill.due_date.date(), delta, today, horizon):
-            out[month_start(occ)][BillCategory(bill.category)] += amount
+            out[month_start(occ)][_rk(bill.category)] += amount
     return out
 
 
@@ -180,14 +185,14 @@ async def get_monthly_report(
     db: AsyncDatabase, start: date, end: date, today: date
 ) -> MonthlyReport:
     bills = await _load_bills(db)
-    paid: dict[date, dict[BillCategory, float]] = defaultdict(_zero)
+    paid: dict[date, dict[str, float]] = defaultdict(_zero)
     any_payment = False
     async for p in db.payments.find({"paid_date": _bounds(start, end)}):
         bill = bills.get(str(p["bill_id"]))
         if bill is None:
             continue
         any_payment = True
-        paid[month_start(p["paid_date"].date())][BillCategory(bill.category)] += p["amount_paid"]
+        paid[month_start(p["paid_date"].date())][_rk(bill.category)] += p["amount_paid"]
 
     projection = await get_projection(db, today)
     cur = month_start(today)
@@ -248,13 +253,13 @@ async def get_summary_report(
     by_month = {m.month: m for m in monthly.months}
 
     cur_count = 0
-    cat_totals: dict[BillCategory, float] = defaultdict(float)
+    cat_totals: dict[str, float] = defaultdict(float)
     methods: dict[str, int] = defaultdict(int)
     async for p in db.payments.find({"paid_date": _bounds(start, end)}):
         bill = bills.get(str(p["bill_id"]))
         if bill is None:
             continue
-        cat_totals[BillCategory(bill.category)] += p["amount_paid"]
+        cat_totals[_rk(bill.category)] += p["amount_paid"]
         methods[PaymentMethod(p["payment_method"]).label] += 1
         if month_start(p["paid_date"].date()) == cur:
             cur_count += 1
@@ -315,7 +320,7 @@ def _make_row(bill_id: str, bill: Bill, payments: list[dict[str, Any]], today: d
         elif two_ago < d <= one_ago:
             prior += p["amount_paid"]
     last = payments[0] if payments else None
-    category = BillCategory(bill.category)
+    category = _rk(bill.category)
     return BillRow(
         id=bill_id,
         name=bill.name,
@@ -334,7 +339,7 @@ async def get_bill_rows(
     db: AsyncDatabase,
     today: date,
     q: str | None = None,
-    category: BillCategory | None = None,
+    category: str | None = None,
     sort: BillSort = "name",
     include_archived: bool = False,
 ) -> list[BillRow]:
@@ -347,7 +352,7 @@ async def get_bill_rows(
             continue
         if needle and needle not in bill.name.lower():
             continue
-        if category is not None and BillCategory(bill.category) != category:
+        if category is not None and _rk(bill.category) != category:
             continue
         rows.append(_make_row(bid, bill, grouped.get(bid, []), today))
 
