@@ -20,12 +20,12 @@ async def test_monthly_report_6m(client):
     assert [m.projected for m in r.months] == [0, 0, 0, 0, 0, 110, 1610, 1610, 1610]
     assert r.months[5].is_current and r.months[6].is_future
     assert r.months[2].paid_by_category["insurance"] == 300
-    assert len(r.months[0].projected_by_category) == 6
+    assert set(r.months[0].projected_by_category) == {"rent", "utilities", "insurance", "other"}
     rows = {c.category: c for c in r.categories}
     assert [c.category for c in r.categories] == [
+        "insurance",
         "rent",
         "utilities",
-        "insurance",
     ]
     u = rows["utilities"]
     assert (u.last_month, u.monthly_average, u.total, u.next_projected) == (120, 66, 330, 110)
@@ -192,4 +192,3 @@ async def test_projection_uses_bill_amount_without_payments_and_skips_paid_nonre
     for m in (date(2027, 1, 1), date(2027, 2, 1), date(2027, 3, 1)):
         assert proj[m]["subscription"] == 40
         assert proj[m]["other"] == 0
-        assert len(proj[m]) == 6

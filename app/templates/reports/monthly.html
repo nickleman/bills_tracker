@@ -23,6 +23,9 @@
             aria-label="Monthly spend by category, stacked, {{ monthly.months[0].label }} to {{ monthly.months[-1].label }}, with projected months outlined"></canvas>
   </div>
   <p class="text-xs text-slate-500">Lighter segments inside a dashed outline are projected. Untick a category to hide it, e.g. take Rent out to see the smaller bills.</p>
+  {% if monthly.folded %}
+  <p class="text-xs text-slate-500">{{ monthly.category_meta[-1].label }} includes: {{ monthly.folded | join(", ") }}.</p>
+  {% endif %}
   <div class="overflow-x-auto">
     <table class="w-full text-sm text-slate-800">
       <thead>

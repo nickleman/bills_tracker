@@ -16,14 +16,14 @@ async def _seed() -> str:
     return bid
 
 
-async def test_services_fold_new_category_into_other(client):
+async def test_services_count_new_category_under_its_key(client):
     bid = await _seed()
     db = get_database()
     m = await report_service.get_monthly_report(db, START, END, T)
     cur = next(x for x in m.months if x.is_current)
-    assert cur.paid_by_category["other"] == 75
+    assert cur.paid_by_category["credit_card"] == 75
     s = await report_service.get_summary_report(db, START, END, T)
-    assert [(c.name, c.amount) for c in s.category_totals] == [("Other", 75)]
+    assert [(c.name, c.amount) for c in s.category_totals] == [("Credit Card", 75)]
     rows = await report_service.get_bill_rows(db, T)
     assert [r.id for r in rows] == [bid]
 

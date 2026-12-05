@@ -1,6 +1,7 @@
 """Reports & graphs: pure date/projection helpers and async report builders."""
 
 from collections import defaultdict
+from collections.abc import Mapping
 from datetime import date, datetime, time, timedelta
 from typing import Any, Literal
 
@@ -10,13 +11,13 @@ from dateutil.relativedelta import relativedelta
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.models.bill import Bill, BillFrequency, BillStatus
+from app.models.category import OTHER_KEY, PALETTE, Category, CategoryNames
 from app.models.payment import PaymentMethod
 from app.models.report import (
-    CATEGORY_COLORS,
-    CATEGORY_ORDER,
     BillDetail,
     BillRow,
     BillSort,
+    CategoryMeta,
     CategoryRow,
     MonthlyReport,
     MonthPoint,
@@ -26,9 +27,9 @@ from app.models.report import (
     RecentPayment,
     SummaryReport,
     WeekPoint,
-    category_label,
 )
 from app.services.bill_service import ACTIVE
+from app.services.category_service import category_names, list_categories
 
 RangeKey = Literal["6m", "12m", "24m", "all"]
 
@@ -116,13 +117,58 @@ def average_of_last(amounts_newest_first: list[float], n: int = 3) -> float | No
 # --- async builders -------------------------------------------------------
 
 
-def _rk(key: str) -> str:
-    """Temporary (Task 4 replaces): keys outside the fixed six fold into other."""
-    return key if key in CATEGORY_ORDER else "other"
+def _rk(key: str, known: Mapping[str, Any]) -> str:
+    """Report key for a bill's category: unknown keys count under other."""
+    return key if key in known else OTHER_KEY
 
 
-def _zero() -> dict[str, float]:
-    return {c: 0.0 for c in CATEGORY_ORDER}
+def _slot(color: str) -> int:
+    return PALETTE.index(color) if color in PALETTE else len(PALETTE)
+
+
+def fold_categories(
+    totals: dict[str, float], cats: list[Category], limit: int = 7
+) -> tuple[list[CategoryMeta], list[str]]:
+    """Series for the stacked chart and the names folded into Other.
+
+    The `limit` largest non-other categories (by total) are drawn, ordered by the
+    palette slot of their stored colour; Other plus the rest form one last series.
+    Colours clashing with a higher-ranked series (or Other) are replaced for
+    display only.
+    """
+    other = next((c for c in cats if c.key == OTHER_KEY), None)
+    other_name = other.name if other else "Other"
+    other_color = other.color if other else PALETTE[5]
+    ranked = sorted(
+        (c for c in cats if c.key != OTHER_KEY and totals.get(c.key, 0) > 0),
+        key=lambda c: (-totals[c.key], c.name.casefold()),
+    )
+    top, rest = ranked[:limit], ranked[limit:]
+
+    taken = {c.color for c in top} | {other_color}
+    used = {other_color}
+    shown: dict[str, str] = {}
+    for c in top:
+        color = c.color
+        if color in used:
+            color = next((p for p in PALETTE if p not in taken), c.color)
+            taken.add(color)
+        used.add(color)
+        shown[c.key] = color
+
+    drawn = sorted(top, key=lambda c: (_slot(c.color), c.name.casefold()))
+    meta = [
+        CategoryMeta(category=c.key, label=c.name, color=shown[c.key], keys=[c.key]) for c in drawn
+    ]
+    meta.append(
+        CategoryMeta(
+            category=OTHER_KEY,
+            label=other_name,
+            color=other_color,
+            keys=[OTHER_KEY, *(c.key for c in rest)],
+        )
+    )
+    return meta, [c.name for c in rest]
 
 
 def _bounds(start: date, end: date) -> dict[str, Any]:
@@ -162,7 +208,10 @@ async def get_range(db: AsyncDatabase, key: RangeKey, today: date) -> tuple[date
 
 async def get_projection(db: AsyncDatabase, today: date) -> dict[date, dict[str, float]]:
     cur = month_start(today)
-    out = {cur + relativedelta(months=i): _zero() for i in range(4)}
+    known = await category_names(db)
+    out: dict[date, dict[str, float]] = {
+        cur + relativedelta(months=i): defaultdict(float) for i in range(4)
+    }
     horizon = horizon_end(today)
     amounts: dict[str, list[float]] = defaultdict(list)
     async for p in db.payments.find({}, sort=[("paid_date", -1)]):
@@ -177,7 +226,7 @@ async def get_projection(db: AsyncDatabase, today: date) -> dict[date, dict[str,
         avg = average_of_last(amounts.get(str(bill.id), []))
         amount = avg if avg is not None else bill.amount
         for occ in project_occurrences(bill.due_date.date(), delta, today, horizon):
-            out[month_start(occ)][_rk(bill.category)] += amount
+            out[month_start(occ)][_rk(bill.category, known)] += amount
     return out
 
 
@@ -185,25 +234,34 @@ async def get_monthly_report(
     db: AsyncDatabase, start: date, end: date, today: date
 ) -> MonthlyReport:
     bills = await _load_bills(db)
-    paid: dict[date, dict[str, float]] = defaultdict(_zero)
+    cats = await list_categories(db)
+    known = {c.key: c for c in cats}
+    paid: dict[date, dict[str, float]] = defaultdict(lambda: defaultdict(float))
     any_payment = False
     async for p in db.payments.find({"paid_date": _bounds(start, end)}):
         bill = bills.get(str(p["bill_id"]))
         if bill is None:
             continue
         any_payment = True
-        paid[month_start(p["paid_date"].date())][_rk(bill.category)] += p["amount_paid"]
+        paid[month_start(p["paid_date"].date())][_rk(bill.category, known)] += p["amount_paid"]
 
     projection = await get_projection(db, today)
     cur = month_start(today)
     in_range = month_starts(start, end)
     all_months = in_range + [in_range[-1] + relativedelta(months=i) for i in (1, 2, 3)]
+    keys = {OTHER_KEY}
+    for m in all_months:
+        keys.update(k for k, v in paid.get(m, {}).items() if v)
+        keys.update(k for k, v in projection.get(m, {}).items() if v)
     points: list[MonthPoint] = []
+    chart_totals: dict[str, float] = defaultdict(float)
     for m in all_months:
         is_future = m > cur
         is_current = m == cur
-        pbc = _zero() if is_future else {**_zero(), **paid.get(m, {})}
-        proj = projection.get(m, _zero()) if m >= cur else _zero()
+        pbc = {} if is_future else paid.get(m, {})
+        proj = projection.get(m, {}) if m >= cur else {}
+        for k in keys:
+            chart_totals[k] += pbc.get(k, 0) + proj.get(k, 0)
         points.append(
             MonthPoint(
                 month=m,
@@ -212,8 +270,8 @@ async def get_monthly_report(
                 projected=round(sum(proj.values()), 2),
                 is_current=is_current,
                 is_future=is_future,
-                paid_by_category={c: round(v, 2) for c, v in pbc.items()},
-                projected_by_category={c: round(v, 2) for c, v in proj.items()},
+                paid_by_category={k: round(pbc.get(k, 0), 2) for k in sorted(keys)},
+                projected_by_category={k: round(proj.get(k, 0), 2) for k in sorted(keys)},
             )
         )
 
@@ -221,25 +279,35 @@ async def get_monthly_report(
     prev = cur - relativedelta(months=1)
     next_month = cur + relativedelta(months=1)
     rows: list[CategoryRow] = []
-    for c in CATEGORY_ORDER:
-        total = sum(paid[m][c] for m in in_range if m in paid)
-        nxt = projection[next_month][c]
+    for cat in cats:
+        c = cat.key
+        total = sum(paid[m].get(c, 0) for m in in_range if m in paid)
+        nxt = projection[next_month].get(c, 0)
         if not total and not nxt:
             continue
-        avg = sum(paid[m][c] for m in complete if m in paid) / len(complete) if complete else 0
+        avg = (
+            sum(paid[m].get(c, 0) for m in complete if m in paid) / len(complete) if complete else 0
+        )
         rows.append(
             CategoryRow(
                 category=c,
-                label=category_label(c),
-                color=CATEGORY_COLORS[c],
-                last_month=round(paid[prev][c] if prev in paid else 0, 2),
+                label=cat.name,
+                color=cat.color,
+                last_month=round(paid[prev].get(c, 0) if prev in paid else 0, 2),
                 monthly_average=round(avg, 2),
                 total=round(total, 2),
                 next_projected=round(nxt, 2),
             )
         )
+    meta, folded = fold_categories(chart_totals, cats)
     return MonthlyReport(
-        start=start, end=end, months=points, categories=rows, has_payments=any_payment
+        start=start,
+        end=end,
+        months=points,
+        categories=rows,
+        category_meta=meta,
+        folded=folded,
+        has_payments=any_payment,
     )
 
 
@@ -248,6 +316,7 @@ async def get_summary_report(
 ) -> SummaryReport:
     monthly = await get_monthly_report(db, start, end, today)
     bills = await _load_bills(db)
+    names = await category_names(db)
     cur = month_start(today)
     prev = cur - relativedelta(months=1)
     by_month = {m.month: m for m in monthly.months}
@@ -259,7 +328,7 @@ async def get_summary_report(
         bill = bills.get(str(p["bill_id"]))
         if bill is None:
             continue
-        cat_totals[_rk(bill.category)] += p["amount_paid"]
+        cat_totals[_rk(bill.category, names)] += p["amount_paid"]
         methods[PaymentMethod(p["payment_method"]).label] += 1
         if month_start(p["paid_date"].date()) == cur:
             cur_count += 1
@@ -282,7 +351,7 @@ async def get_summary_report(
         projected_next_month=by_month[next_month].projected,
         monthly_average=round(avg, 2),
         category_totals=[
-            NamedAmount(name=category_label(c), amount=round(v, 2))
+            NamedAmount(name=names[c], amount=round(v, 2))
             for c, v in sorted(cat_totals.items(), key=lambda kv: -kv[1])
             if v
         ],
@@ -308,7 +377,9 @@ async def _payments_by_bill(db: AsyncDatabase) -> dict[str, list[dict[str, Any]]
     return grouped
 
 
-def _make_row(bill_id: str, bill: Bill, payments: list[dict[str, Any]], today: date) -> BillRow:
+def _make_row(
+    bill_id: str, bill: Bill, payments: list[dict[str, Any]], today: date, names: CategoryNames
+) -> BillRow:
     one_ago = today - relativedelta(years=1)
     two_ago = today - relativedelta(years=2)
     end = month_end(today)
@@ -320,12 +391,12 @@ def _make_row(bill_id: str, bill: Bill, payments: list[dict[str, Any]], today: d
         elif two_ago < d <= one_ago:
             prior += p["amount_paid"]
     last = payments[0] if payments else None
-    category = _rk(bill.category)
+    category = _rk(bill.category, names)
     return BillRow(
         id=bill_id,
         name=bill.name,
         category=category,
-        category_label=category_label(category),
+        category_label=names[category],
         archived=bill.archived_at is not None,
         last_payment_amount=last["amount_paid"] if last else None,
         last_payment_date=last["paid_date"].date() if last else None,
@@ -344,6 +415,7 @@ async def get_bill_rows(
     include_archived: bool = False,
 ) -> list[BillRow]:
     bills = await _load_bills(db)
+    names = await category_names(db)
     grouped = await _payments_by_bill(db)
     needle = q.lower() if q else None
     rows: list[BillRow] = []
@@ -352,9 +424,9 @@ async def get_bill_rows(
             continue
         if needle and needle not in bill.name.lower():
             continue
-        if category is not None and _rk(bill.category) != category:
+        if category is not None and _rk(bill.category, names) != category:
             continue
-        rows.append(_make_row(bid, bill, grouped.get(bid, []), today))
+        rows.append(_make_row(bid, bill, grouped.get(bid, []), today, names))
 
     rows.sort(key=lambda r: r.name.lower())
     if sort == "change":
@@ -382,7 +454,7 @@ async def get_bill_detail(
         return None
     bill = Bill(**doc)
     payments = [p async for p in db.payments.find({"bill_id": bill_id}).sort("paid_date", -1)]
-    row = _make_row(bill_id, bill, payments, today)
+    row = _make_row(bill_id, bill, payments, today, await category_names(db))
 
     lo = datetime.combine(start, time.min)
     hi = datetime.combine(end + timedelta(days=1), time.min)

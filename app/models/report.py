@@ -3,22 +3,6 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-# Temporary: Task 4 replaces these with user-managed categories.
-CATEGORY_ORDER: list[str] = ["rent", "loan", "utilities", "insurance", "subscription", "other"]
-
-CATEGORY_COLORS: dict[str, str] = {
-    "rent": "#257de0",
-    "loan": "#f2a600",
-    "utilities": "#f47230",
-    "insurance": "#00b894",
-    "subscription": "#ee7fac",
-    "other": "#008a17",
-}
-
-
-def category_label(c: str) -> str:
-    return c.title()
-
 
 class MonthPoint(BaseModel):
     month: date
@@ -41,11 +25,22 @@ class CategoryRow(BaseModel):
     next_projected: float
 
 
+class CategoryMeta(BaseModel):
+    """One drawn series of the stacked chart; `keys` are the category keys summed into it."""
+
+    category: str
+    label: str
+    color: str
+    keys: list[str]
+
+
 class MonthlyReport(BaseModel):
     start: date
     end: date
     months: list[MonthPoint]
     categories: list[CategoryRow]
+    category_meta: list[CategoryMeta]
+    folded: list[str]
     has_payments: bool
 
 

@@ -10,11 +10,16 @@ window.reportCharts = window.reportCharts || {};
   var GRID = "#e2e8f0";
   // Category colours come from the server (report-monthly `categories`);
   // the overview's category-bars chart looks them up by display name.
+  // Names folded into Other (or unknown) fall back to Other's colour.
   var CATEGORY_COLORS = {};
+  var OTHER_COLOR = METHOD;
   (function () {
     var src = document.getElementById("report-monthly");
     if (!src) return;
-    JSON.parse(src.textContent).category_meta.forEach(function (c) { CATEGORY_COLORS[c.label] = c.color; });
+    JSON.parse(src.textContent).category_meta.forEach(function (c) {
+      CATEGORY_COLORS[c.label] = c.color;
+      if (c.category === "other") OTHER_COLOR = c.color;
+    });
   })();
 
   function hexAlpha(hex, a) {
@@ -113,12 +118,15 @@ window.reportCharts = window.reportCharts || {};
     "monthly-category": function (data) {
       var months = data.months;
       var datasets = [];
+      function sum(m, field, keys) {
+        return keys.reduce(function (t, k) { return t + (m[field][k] || 0); }, 0);
+      }
       data.category_meta.forEach(function (c) {
         var key = c.category;
-        datasets.push({ label: c.label, data: months.map(function (m) { return m.paid_by_category[key]; }),
+        datasets.push({ label: c.label, data: months.map(function (m) { return sum(m, "paid_by_category", c.keys); }),
           backgroundColor: c.color, borderColor: "#fff", borderWidth: 2, borderSkipped: false, stack: "s", categoryKey: key });
         datasets.push({ label: c.label + " (projected)",
-          data: months.map(function (m) { return m.projected_by_category[key]; }),
+          data: months.map(function (m) { return sum(m, "projected_by_category", c.keys); }),
           backgroundColor: hexAlpha(c.color, 0.45), borderWidth: 0, borderSkipped: false, stack: "s",
           dashedOutline: true, outlineColor: c.color, categoryKey: key });
       });
@@ -168,7 +176,7 @@ window.reportCharts = window.reportCharts || {};
       var rows = data.category_totals;
       return bars(true, rows.map(function (r) { return r.name; }),
         rows.map(function (r) { return r.amount; }),
-        rows.map(function (r) { return CATEGORY_COLORS[r.name] || METHOD; }), dollars);
+        rows.map(function (r) { return CATEGORY_COLORS[r.name] || OTHER_COLOR; }), dollars);
     },
     "weekly": function (data) {
       return bars(false, data.weekly.map(function (w) { return w.label; }),
