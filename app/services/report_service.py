@@ -400,19 +400,20 @@ async def get_summary_report(
     prev = cur - relativedelta(months=1)
     by_month = {m.month: m for m in monthly.months}
     next_month = cur + relativedelta(months=1)
-    # A past custom range leaves the current month out of the chart; the headline
-    # figures still describe now, so read them directly.
-    if cur in by_month:
-        paid_this_month = by_month[cur].paid
-        projected_next = by_month[next_month].projected
-    else:
-        paid_this_month = 0.0
-        async for p in db.payments.find({"paid_date": _bounds(cur, month_end(cur))}):
-            if str(p["bill_id"]) in bills:
-                paid_this_month += p["amount_paid"]
-        projected_next = round(sum((await get_projection(db, today))[next_month].values()), 2)
-
+    # The headline tiles always describe today's months, whatever the range.
     cur_count = 0
+    paid_this_month = 0.0
+    paid_last_month = 0.0
+    async for p in db.payments.find({"paid_date": _bounds(prev, month_end(cur))}):
+        if str(p["bill_id"]) not in bills:
+            continue
+        if month_start(p["paid_date"].date()) == cur:
+            paid_this_month += p["amount_paid"]
+            cur_count += 1
+        else:
+            paid_last_month += p["amount_paid"]
+    projection = await get_projection(db, today)
+    projected_next = round(sum(projection[next_month].values()), 2)
     cat_totals: dict[str, float] = defaultdict(float)
     methods: dict[str, int] = defaultdict(int)
     async for p in db.payments.find({"paid_date": _bounds(start, end)}):
@@ -421,8 +422,6 @@ async def get_summary_report(
             continue
         cat_totals[_rk(bill.category, names)] += p["amount_paid"]
         methods[PaymentMethod(p["payment_method"]).label] += 1
-        if month_start(p["paid_date"].date()) == cur:
-            cur_count += 1
 
     complete = await _complete_months(db, start, end, cur)
     avg = sum(by_month[m].paid for m in complete) / len(complete) if complete else 0
@@ -437,7 +436,7 @@ async def get_summary_report(
     return SummaryReport(
         paid_this_month=round(paid_this_month, 2),
         paid_this_month_count=cur_count,
-        last_month=by_month[prev].paid if prev in by_month else 0,
+        last_month=round(paid_last_month, 2),
         projected_next_month=projected_next,
         monthly_average=round(avg, 2),
         category_totals=[

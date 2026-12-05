@@ -146,3 +146,20 @@ async def test_api_custom_missing_to_422(client: AsyncClient, fixed_today) -> No
 async def test_api_custom_bad_month_422(client: AsyncClient, fixed_today) -> None:  # noqa: F811
     r = await client.get(f"{BASE}/monthly?range=custom&from=2025-13&to=2025-12")
     assert r.status_code == 422
+
+
+async def test_summary_tiles_ignore_range(client: AsyncClient, fixed_today) -> None:  # noqa: F811
+    db = get_database()
+    bid = await make_bill(
+        db, recurring=True, frequency="monthly", due_date=datetime(2026, 12, 20), amount=100.0
+    )
+    await make_payment(db, bid, datetime(2026, 11, 5), 70)
+    await make_payment(db, bid, datetime(2026, 12, 2), 80)
+    await make_payment(db, bid, datetime(2025, 2, 2), 10)
+    keys = ("paid_this_month", "paid_this_month_count", "last_month", "projected_next_month")
+    base = (await client.get(f"{BASE}/summary?range=12m")).json()
+    past = (await client.get(f"{BASE}/summary?range=custom&from=2025-01&to=2025-03")).json()
+    assert base["paid_this_month"] == 80
+    assert base["last_month"] == 70
+    assert base["projected_next_month"] > 0
+    assert {k: past[k] for k in keys} == {k: base[k] for k in keys}
