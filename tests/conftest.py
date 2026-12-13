@@ -8,7 +8,7 @@ from dotenv import dotenv_values
 # so pydantic-settings picks up the values at Settings instantiation time.
 _env = dotenv_values()
 _uri = os.environ.get("MONGO_URI") or _env.get("MONGO_URI", "")
-if _uri:
+if _uri and not _uri.startswith("tinymongo:"):
     _parsed = urlparse(_uri)
     _params = parse_qs(_parsed.query, keep_blank_values=True)
     _params["authSource"] = ["bills_tracker_test"]

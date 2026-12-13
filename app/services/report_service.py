@@ -595,9 +595,9 @@ async def get_bill_detail(
 
 
 async def default_bill_id(db: AsyncDatabase) -> str | None:
-    active_ids = {str(d["_id"]) async for d in db.bills.find(ACTIVE, {"_id": 1})}
+    names = {str(d["_id"]): d["name"] async for d in db.bills.find(ACTIVE, {"name": 1})}
     async for p in db.payments.find({}).sort("paid_date", -1):
-        if str(p["bill_id"]) in active_ids:
+        if str(p["bill_id"]) in names:
             return str(p["bill_id"])
-    first = await db.bills.find_one(ACTIVE, sort=[("name", 1)], collation={"locale": "en"})
-    return str(first["_id"]) if first else None
+    # Sorted here rather than via a collation, which TinyMongo silently ignores.
+    return min(names, key=lambda i: names[i].casefold(), default=None)
