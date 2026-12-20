@@ -30,12 +30,13 @@ jobs:
         run: uv run --frozen pre-commit run --all-files --show-diff-on-failure
 
   tests:
-    name: pytest (Python ${{ matrix.python }})
+    name: pytest (Python ${{ matrix.python }}, ${{ matrix.db }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         python: ["3.11", "3.14"]
+        db: [mongodb, tinymongo]
     services:
       mongodb:
         image: mongo:8
@@ -43,8 +44,6 @@ jobs:
         options: >-
           --health-cmd "mongosh --quiet --eval 'db.runCommand({ping: 1})'"
           --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      MONGO_URI: mongodb://localhost:27017
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -53,3 +52,6 @@ jobs:
           enable-cache: true
       - run: uv sync --locked
       - run: uv run --frozen pytest --cov=app --cov-report=term-missing
+        env:
+          # The mongodb service also starts for tinymongo jobs; it is just unused there.
+          MONGO_URI: ${{ matrix.db == 'tinymongo' && format('tinymongo://{0}/tinymongo?backend=sqlite', runner.temp) || 'mongodb://localhost:27017' }}

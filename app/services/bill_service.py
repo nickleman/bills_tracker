@@ -47,8 +47,8 @@ async def get_all_bills(
     db: AsyncDatabase, status: str | None = None, archived: bool = False
 ) -> list[Bill]:
     if archived:
-        cursor = db.bills.find({"archived_at": {"$ne": None}}).sort("name", 1)
-        return [Bill(**doc) async for doc in cursor]
+        cursor = db.bills.find({"archived_at": {"$ne": None}})
+        return sorted([Bill(**doc) async for doc in cursor], key=lambda b: b.name.casefold())
 
     if status == "paid":
         # Bills explicitly marked paid (non-recurring and any edge-case recurring)

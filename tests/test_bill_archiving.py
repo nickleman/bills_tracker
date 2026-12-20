@@ -103,6 +103,15 @@ async def test_get_all_bills_archived_returns_only_archived_sorted_by_name(clien
     assert [b.name for b in result] == ["Alpha", "Zeta"]
 
 
+async def test_get_all_bills_archived_sorts_names_case_insensitively(client: AsyncClient):
+    db = get_database()
+    for name in ("Zeta", "alpha", "Beta"):
+        bill = await create_bill(client, {"name": name})
+        await bill_service.archive_bill(db, bill["id"])
+    result = await bill_service.get_all_bills(db, archived=True)
+    assert [b.name for b in result] == ["alpha", "Beta", "Zeta"]
+
+
 async def test_paid_filter_excludes_archived_recurring_paid_this_cycle(client: AsyncClient):
     db = get_database()
     due = soon()
