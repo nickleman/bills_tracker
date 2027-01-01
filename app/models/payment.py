@@ -9,6 +9,7 @@ from app.models.base import PyObjectId
 class PaymentMethod(StrEnum):
     cash = "cash"
     card = "card"
+    debit_card = "debit_card"
     check = "check"
     bank_transfer = "bank_transfer"
     paypal_venmo = "paypal_venmo"
@@ -18,7 +19,8 @@ class PaymentMethod(StrEnum):
     def label(self) -> str:
         return {
             "cash": "Cash",
-            "card": "Card",
+            "card": "Credit Card",
+            "debit_card": "Debit Card",
             "check": "Check",
             "bank_transfer": "Bank Transfer",
             "paypal_venmo": "PayPal/Venmo",

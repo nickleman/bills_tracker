@@ -95,8 +95,8 @@ async def test_bill_detail_points_and_recent(client: AsyncClient, fixed_today) -
     assert body["points"] == [{"date": "2026-06-10", "amount": 130}]
     assert body["count"] == 1 and body["average"] == 130
     assert body["recent"] == [
-        {"date": "2026-06-10", "amount": 130, "method": "Card"},
-        {"date": "2025-06-10", "amount": 100, "method": "Card"},
+        {"date": "2026-06-10", "amount": 130, "method": "Credit Card"},
+        {"date": "2025-06-10", "amount": 100, "method": "Credit Card"},
     ]
     r = await client.get(f"{BASE}/bills/{ids['Electric']}?range=24m")
     assert [p["date"] for p in r.json()["points"]] == ["2025-06-10", "2026-06-10"]

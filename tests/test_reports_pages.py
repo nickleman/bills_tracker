@@ -165,9 +165,9 @@ async def test_bills_page_detail_and_rows(client, fixed_today):  # noqa: F811
         "$115.00",
         "$130.00",
         "$100.00",
-        "Card",
+        "Credit Card",
         "Utilities",
-        "Utilities · Monthly · autopay (Card)",
+        "Utilities · Monthly · autopay (Credit Card)",
     ):
         assert needle in html
     assert "+30% vs last yr" in _row_region(html, "Electric")

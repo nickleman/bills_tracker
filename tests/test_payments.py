@@ -2,6 +2,8 @@ import pytest
 from bson import ObjectId
 from httpx import AsyncClient
 
+from app.models.payment import PaymentMethod
+
 BILL_PAYLOAD = {
     "name": "Internet",
     "amount": 80.00,
@@ -175,3 +177,14 @@ class TestPaymentUnknownBill:
         )
         assert resp.status_code == 404
         assert (await client.get("/api/v1/payments")).json() == []
+
+
+def test_card_methods() -> None:
+    assert PaymentMethod("card").label == "Credit Card"
+    assert PaymentMethod("debit_card").label == "Debit Card"
+
+
+async def test_debit_payment_round_trip(client: AsyncClient, bill_id: str) -> None:
+    payment = await create_payment(client, bill_id, {"payment_method": "debit_card"})
+    assert payment["payment_method"] == "debit_card"
+    assert "Debit Card" in (await client.get("/payments")).text
