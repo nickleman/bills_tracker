@@ -76,7 +76,7 @@ Classic layered FastAPI app with Jinja2 server-side rendering plus a JSON REST A
 
 **Collections:** `bills`, `payments`. Indexes on `bills(due_date, status)` and `payments(bill_id, paid_date)` are created at startup.
 
-**Key relationship:** creating a `Payment` automatically updates the parent `Bill` status to `paid`.
+**Key relationship:** creating a `Payment` updates the parent `Bill`. A one-time bill becomes `paid`. A recurring bill moves its `due_date` forward one period and becomes `upcoming`, but only if the payment was made after the previous due date; older payments are just recorded.
 
 ## Testing
 

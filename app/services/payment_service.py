@@ -149,12 +149,15 @@ async def create_payment(db: AsyncDatabase, data: PaymentCreate) -> Payment | No
     result = await db.payments.insert_one(doc)
 
     if bill_doc.get("recurring") and bill_doc.get("frequency"):
+        due = bill_doc["due_date"]
         delta = BillFrequency(bill_doc["frequency"]).as_delta()
-        next_due = bill_doc["due_date"] + delta
-        await db.bills.update_one(
-            {"_id": ObjectId(data.bill_id)},
-            {"$set": {"status": "upcoming", "due_date": next_due, "updated_at": now}},
-        )
+        # A payment made by the previous due date belongs to an earlier period,
+        # so it is only recorded: the current period is still unpaid.
+        if data.paid_date.date() > (due - delta).date():
+            await db.bills.update_one(
+                {"_id": ObjectId(data.bill_id)},
+                {"$set": {"status": "upcoming", "due_date": due + delta, "updated_at": now}},
+            )
     else:
         await db.bills.update_one(
             {"_id": ObjectId(data.bill_id)},
