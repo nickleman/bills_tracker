@@ -16,28 +16,29 @@
 <input type="hidden" name="sort" value="{{ sort }}" form="bill-filter">
 <input type="hidden" name="dir" value="{{ sort_dir }}" form="bill-filter">
   {% if bills %}
-  <table class="w-full text-sm">
+  <table class="stack-table w-full text-sm">
     <thead class="bg-slate-50 text-slate-500 text-xs uppercase">
       <tr>
+        <th class="lg:hidden font-medium normal-case">Sort by</th>
         {{ sort_th("name", "Name", "text-left") }}
         {{ sort_th("category", "Category", "text-left") }}
         {{ sort_th("due", "Due Date", "text-left") }}
         {{ sort_th("amount", "Amount", "text-right") }}
         {{ sort_th("status", "Status", "text-center") }}
-        <th class="px-6 py-3 text-center">Recurring</th>
-        <th class="px-6 py-3 text-center">Actions</th>
+        <th class="max-lg:hidden px-6 py-3 text-center">Recurring</th>
+        <th class="max-lg:hidden px-6 py-3 text-center">Actions</th>
       </tr>
     </thead>
     <tbody class="divide-y divide-slate-100">
       {% for bill in bills %}
       <tr class="hover:bg-slate-50 transition">
-        <td class="px-6 py-3 font-medium text-slate-800">
+        <td class="max-lg:order-1 px-6 py-3 font-medium text-slate-800">
           <a href="/bills/{{ bill.id }}" class="hover:text-green-700 transition">{{ bill.name }}</a>
         </td>
-        <td class="px-6 py-3 text-slate-500">{{ cat_names[bill.category] }}</td>
-        <td class="px-6 py-3 text-slate-600">{{ bill.due_date | date_fmt }}</td>
-        <td class="px-6 py-3 text-right font-semibold">{{ bill.amount | currency }}</td>
-        <td class="px-6 py-3 text-center">
+        <td class="max-lg:order-5 px-6 py-3 text-slate-500">{{ cat_names[bill.category] }}</td>
+        <td class="max-lg:order-3 lg:max-xl:whitespace-nowrap px-6 py-3 text-slate-600"><span class="lg:hidden">Due </span>{{ bill.due_date | date_fmt }}</td>
+        <td class="max-lg:order-2 px-6 py-3 text-right font-semibold">{{ bill.amount | currency }}</td>
+        <td class="max-lg:order-4 px-6 py-3 text-center max-lg:text-right">
           {% if active_status == 'paid' or bill.status.value == 'paid' %}
             <span class="inline-block bg-green-100 text-green-700 text-xs px-2 py-0.5 rounded-full font-medium">Paid</span>
           {% elif bill.status.value == 'overdue' %}
@@ -46,7 +47,7 @@
             <span class="inline-block bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full font-medium">Upcoming</span>
           {% endif %}
         </td>
-        <td class="px-6 py-3 text-center text-slate-500">
+        <td class="max-lg:order-7 px-6 py-3 text-center max-lg:text-left text-slate-500{% if not bill.recurring %} max-lg:hidden{% endif %}">
           {% if bill.recurring %}
             <span class="text-xs text-slate-600">✓ {{ bill.frequency.value | capitalize }}</span>
             {% if bill.autopay %}
@@ -54,10 +55,10 @@
             {% endif %}
           {% else %}—{% endif %}
         </td>
-        <td class="px-6 py-3 text-center">
-          <div class="flex items-center justify-center gap-3">
+        <td class="max-lg:order-6 max-lg:row-span-2 px-6 py-3 text-center">
+          <div class="flex items-center justify-center gap-3 max-lg:gap-1 max-lg:-mr-3">
             <a href="/bills/{{ bill.id }}/edit" title="Edit"
-               class="text-slate-400 hover:text-green-700 transition">
+               class="max-lg:block max-lg:p-3 text-slate-400 hover:text-green-700 transition">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                       d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
@@ -66,7 +67,7 @@
             {% if archived_view %}
             <form method="post" action="/bills/{{ bill.id }}/unarchive">
               <button type="submit" title="Unarchive"
-                      class="text-slate-400 hover:text-green-700 transition">
+                      class="max-lg:block max-lg:p-3 text-slate-400 hover:text-green-700 transition">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
@@ -77,7 +78,7 @@
             <form method="post" action="/bills/{{ bill.id }}/archive"
                   onsubmit='return confirm({{ ('Archive ' ~ bill.name ~ '?') | tojson }})'>
               <button type="submit" title="Archive"
-                      class="text-slate-400 hover:text-green-700 transition">
+                      class="max-lg:block max-lg:p-3 text-slate-400 hover:text-green-700 transition">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>

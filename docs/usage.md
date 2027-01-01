@@ -7,6 +7,8 @@
 - [Reports](#reports)
 - [JSON API](#json-api)
 
+On a phone or tablet, tap the menu button at the top left to move between pages. Lists appear as cards; tap a name under **Sort by** to sort them.
+
 ## Dashboard
 
 The cards at the top count your bills by status; click one to see those bills.
@@ -96,6 +98,8 @@ The range buttons cover the last 6, 12 or 24 months, everything, or a custom ran
 - **Overview:** this month, last month, next month's projection and the monthly average, with charts by category, week and payment method.
 - **Monthly spend:** totals for each month, overall and by category. Untick a category to hide it.
 - **By bill:** payments over time for one bill, with its average, highest and lowest.
+
+On a phone, a long range makes the monthly charts wider than the screen. They open on the latest months; swipe to see earlier ones.
 
 The monthly charts can show a trend line, either straight or a 3-month average.
 

@@ -38,6 +38,14 @@ window.reportCharts = window.reportCharts || {};
     };
   }
 
+  // Pixels across the chart per label: how much room each bar or point has.
+  function slot(c) {
+    var area = c.chart.chartArea;
+    return area ? (area.right - area.left) / Math.max(1, c.chart.data.labels.length) : Infinity;
+  }
+  // The white gap around bars, thinner when a long range leaves them little room.
+  function barGap(c) { return Math.min(2, slot(c) / 12); }
+
   function bars(horizontal, labels, values, colors, valueFmt) {
     return {
       type: "bar",
@@ -97,7 +105,7 @@ window.reportCharts = window.reportCharts || {};
           labels: months.map(function (m) { return m.label; }),
           datasets: [
             { label: "Paid", data: months.map(function (m) { return m.paid; }),
-              backgroundColor: PAID, borderColor: "#fff", borderWidth: 2, borderSkipped: false,
+              backgroundColor: PAID, borderColor: "#fff", borderWidth: barGap, borderSkipped: false,
               // Only the topmost non-zero segment gets rounded corners.
               borderRadius: function (c) { return months[c.dataIndex].projected > 0 ? flat : top; } },
             { label: "Projected", data: months.map(function (m) { return m.projected; }),
@@ -127,7 +135,7 @@ window.reportCharts = window.reportCharts || {};
       data.category_meta.forEach(function (c) {
         var key = c.category;
         datasets.push({ label: c.label, data: months.map(function (m) { return sum(m, "paid_by_category", c.keys); }),
-          backgroundColor: c.color, borderColor: "#fff", borderWidth: 2, borderSkipped: false, stack: "s", categoryKey: key });
+          backgroundColor: c.color, borderColor: "#fff", borderWidth: barGap, borderSkipped: false, stack: "s", categoryKey: key });
         datasets.push({ label: c.label + " (projected)",
           data: months.map(function (m) { return sum(m, "projected_by_category", c.keys); }),
           backgroundColor: hexAlpha(c.color, 0.45), borderWidth: 0, borderSkipped: false, stack: "s",
@@ -157,8 +165,9 @@ window.reportCharts = window.reportCharts || {};
       });
       var datasets = [{
         label: "Paid", data: data.points.map(function (p) { return p.amount; }),
-        borderColor: PAID, backgroundColor: PAID, borderWidth: 2, pointRadius: 8, pointHoverRadius: 9,
-        pointBorderColor: "#fff", pointBorderWidth: 2, tension: 0,
+        borderColor: PAID, backgroundColor: PAID, borderWidth: 2, pointHoverRadius: 9, pointBorderColor: "#fff",
+        pointRadius: function (c) { return Math.max(2, Math.min(8, slot(c) / 2)); },
+        pointBorderWidth: function (c) { return slot(c) < 8 ? 0 : 2; }, tension: 0,
       }];
       if (data.average !== null && data.points.length > 1) {
         datasets.push({
@@ -204,7 +213,16 @@ window.reportCharts = window.reportCharts || {};
     var data = JSON.parse(source.textContent);
     var cfg = build(data);
     if (cfg.trendKeys) trendInfo[canvas.id] = { keys: cfg.trendKeys, monthly: data };
+    var scroller = canvas.closest("[data-chart-scroll]");
+    var scrolls = scroller && scroller.scrollWidth > scroller.clientWidth;
+    // A scrolling chart opens on the latest months, so put the dollar axis there.
+    if (scrolls) cfg.options.scales.y.position = "right";
     window.reportCharts[canvas.id] = new Chart(canvas, cfg);
+    if (scrolls) {
+      scroller.scrollLeft = scroller.scrollWidth;
+      var hint = scroller.parentElement.querySelector("[data-chart-scroll-hint]");
+      if (hint) hint.hidden = false;
+    }
   }
 
   document.querySelectorAll("canvas[data-chart]").forEach(draw);

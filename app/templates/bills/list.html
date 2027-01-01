@@ -2,19 +2,19 @@
 {% block title %}Bills – Bills Tracker{% endblock %}
 
 {% block content %}
-<div class="mb-6 flex items-center justify-between">
+<div class="mb-6 flex items-center justify-between gap-4">
   <div>
     <h1 class="text-2xl font-bold text-slate-800">Bills</h1>
     <p class="text-sm text-slate-500 mt-1">Manage all your bills</p>
   </div>
   <a href="/bills/new"
-     class="bg-green-700 text-white text-sm px-4 py-2 rounded-lg hover:bg-green-800 transition">
+     class="shrink-0 bg-green-700 text-white text-sm px-4 py-2 rounded-lg hover:bg-green-800 transition">
     + Add Bill
   </a>
 </div>
 
 <!-- Status filter pills -->
-<div class="flex gap-2 mb-5">
+<div class="flex flex-wrap gap-2 mb-5">
   <a href="/bills"
      class="text-xs px-3 py-1.5 rounded-full font-medium transition
             {% if not active_status and not archived_view %}bg-slate-800 text-white{% else %}bg-white border border-slate-200 text-slate-600 hover:bg-slate-50{% endif %}">
