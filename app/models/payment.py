@@ -26,6 +26,13 @@ class PaymentMethod(StrEnum):
         }[self.value]
 
 
+class PaymentSortKey(StrEnum):
+    bill = "bill"
+    date = "date"
+    amount = "amount"
+    method = "method"
+
+
 class PaymentBase(BaseModel):
     bill_id: PyObjectId = Field(..., description="ID of the bill being paid")
     amount_paid: float = Field(..., ge=0, description="Amount paid in USD")
