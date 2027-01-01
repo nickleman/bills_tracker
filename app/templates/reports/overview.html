@@ -6,7 +6,7 @@
   <p class="mt-1 text-[13px] text-slate-600">{{ sub }}</p>
 </div>
 {% endmacro %}
-{% macro chart_card(title, subtitle, kind, canvas_id, source, label, height="h-64") %}
+{% macro chart_card(title, subtitle, kind, canvas_id, source, label, height="h-64", note="") %}
 <section class="min-w-0 bg-white border border-slate-200 rounded-xl shadow-sm p-4 lg:p-6 flex flex-col gap-3">
   <h2 class="text-base font-semibold text-slate-800">{{ title }}</h2>
   <p class="text-xs text-slate-500">{{ subtitle }}</p>
@@ -14,6 +14,7 @@
   <div class="relative {{ height }}">
     <canvas id="{{ canvas_id }}" data-chart="{{ kind }}" data-source="{{ source }}" role="img" aria-label="{{ label }}"></canvas>
   </div>
+  {% if note %}<p class="text-xs text-slate-500">{{ note }}</p>{% endif %}
   {% else %}
   <p class="text-sm text-slate-600 py-8 text-center">No payments in this period.</p>
   {% endif %}
@@ -32,7 +33,8 @@
   {% set total_title = "Monthly spend" %}{% set total_height = "h-64" %}
   {% include "reports/_monthly_total.html" %}
 
-  {{ chart_card("Spend by category", range_phrase, "category-bars", "chart-categories", "report-summary", "Spend by category, " ~ range_inline) }}
+  {% set card_note = "Bills paid by credit card count in their own category and are subtracted from " ~ credit_card_name ~ "." if summary.card_offset else "" %}
+  {{ chart_card("Spend by category", range_phrase, "category-bars", "chart-categories", "report-summary", "Spend by category, " ~ range_inline, note=card_note) }}
   {{ chart_card("Weekly totals", "Last 12 weeks", "weekly", "chart-weekly", "report-summary", "Weekly payment totals for the last 12 weeks") }}
   {{ chart_card("Payment methods", "Number of payments, " ~ range_inline, "methods", "chart-methods", "report-summary", "Payments by method, " ~ range_inline) }}
 </div>

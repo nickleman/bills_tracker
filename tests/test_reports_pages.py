@@ -7,6 +7,7 @@ import pytest
 from httpx import AsyncClient
 
 from app.database import get_database
+from app.services import category_service
 from app.views import query_with
 from tests.report_fixtures import (  # noqa: F401
     fixed_today,
@@ -312,3 +313,20 @@ async def test_monthly_charts_keep_a_minimum_width_per_month_on_phones(
     charts = html.count('data-chart="monthly-')
     assert html.count("data-chart-scroll class") == charts
     assert html.count(f"--chart-width: {months * 16}px") == charts
+
+
+_CARD_NOTE = "Bills paid by credit card count in their own category and are subtracted from "
+
+
+@pytest.mark.parametrize("url", ["/reports", "/reports/monthly"])
+async def test_card_offset_note(client, fixed_today, url):  # noqa: F811
+    db = get_database()
+    electric = await make_bill(db, name="Electric", category="utilities", status="paid")
+    visa = await make_bill(db, name="Visa", category="credit_card", status="paid")
+    await make_payment(db, visa, datetime(2026, 12, 2), 500, "check")
+    await make_payment(db, electric, datetime(2026, 11, 20), 120, "debit_card")
+    assert _CARD_NOTE not in (await client.get(url)).text
+    await make_payment(db, electric, datetime(2026, 11, 21), 120, "card")
+    assert f"{_CARD_NOTE}Credit Card." in (await client.get(url)).text
+    await category_service.update_category(db, "credit_card", name="Plastic")
+    assert f"{_CARD_NOTE}Plastic." in (await client.get(url)).text

@@ -99,3 +99,28 @@ test("linear line stops at $0 but keeps the true slope", () => {
   assert.ok(r.points.every((p) => p >= 0));
   assert.equal(r.points[3], 0);
 });
+
+const cardMonth = {
+  paid: 500, projected: 20,
+  paid_by_category: { credit_card: 380, utilities: 120 },
+  paid_card_offsets: { utilities: 120 },
+  projected_by_category: { credit_card: 0, utilities: 20 },
+  projected_card_offsets: { utilities: 20 },
+};
+
+test("seriesValue puts a hidden category's bills back into credit card", () => {
+  assert.equal(t.seriesValue(cardMonth, "paid", ["credit_card"], []), 380);
+  assert.equal(t.seriesValue(cardMonth, "paid", ["credit_card"], ["utilities"]), 500);
+  assert.equal(t.seriesValue(cardMonth, "projected", ["credit_card"], ["utilities"]), 20);
+  assert.equal(t.seriesValue(cardMonth, "paid", ["utilities"], ["credit_card"]), 120);
+});
+
+test("seriesValue follows credit card when it is folded into Other", () => {
+  assert.equal(t.seriesValue(cardMonth, "paid", ["other", "credit_card"], ["utilities"]), 500);
+});
+
+test("trend values and dashes count hidden categories' bills as credit card", () => {
+  assert.deepEqual(t.monthValues([cardMonth], ["credit_card"], ["utilities"]), [520]);
+  assert.deepEqual(t.projectedFlags([cardMonth], ["credit_card"], []), [false]);
+  assert.deepEqual(t.projectedFlags([cardMonth], ["credit_card"], ["utilities"]), [true]);
+});
