@@ -55,6 +55,7 @@ Serves via Unix socket at `/run/bills_tracker/gunicorn.sock` (consumed by nginx)
 
 Copy `.env.example` to `.env` and configure:
 - `MONGO_URI` — connection string (including auth credentials)
+  - or `tinymongo:///<folder>?backend=sqlite` to store data locally via [TinyMongo](https://github.com/schapman1974/tinymongo) instead of a MongoDB server (needs `uv sync --extra tinymongo`; `backend` defaults to `sqlite`). Avoid `$setOnInsert` and `collation`: TinyMongo rejects the first and silently ignores the second.
 - `MONGO_DB` — database name (default: `bills_tracker`)
 - `APP_NAME`, `DEBUG`
 

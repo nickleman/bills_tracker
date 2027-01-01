@@ -61,14 +61,16 @@ def _doc(key: str, name: str, color: str) -> dict:
     return {"key": key, "name": name, "color": color, "created_at": datetime.now(UTC)}
 
 
-async def _upsert(db: AsyncDatabase, key: str, name: str, color: str) -> None:
-    """Insert a category if its key is absent; safe to race and to repeat."""
+async def _insert_if_absent(db: AsyncDatabase, key: str, name: str, color: str) -> None:
+    """Insert a category if its key is absent; safe to race and to repeat.
+
+    The unique index on ``key`` makes a plain insert do the job of an upsert
+    with ``$setOnInsert``, which TinyMongo does not support.
+    """
     try:
-        await db.categories.update_one(
-            {"key": key}, {"$setOnInsert": _doc(key, name, color)}, upsert=True
-        )
+        await db.categories.insert_one(_doc(key, name, color))
     except DuplicateKeyError:
-        pass  # another worker inserted it between our match and insert
+        pass  # already present, perhaps inserted by another worker
 
 
 async def ensure_categories(db: AsyncDatabase) -> None:
@@ -80,22 +82,22 @@ async def ensure_categories(db: AsyncDatabase) -> None:
     """
     other = next(s for s in _SEED if s[0] == OTHER_KEY)
     if await db.meta.find_one({"_id": SEEDED_MARKER}):
-        await _upsert(db, *other)
+        await _insert_if_absent(db, *other)
         return
     used: list[str] = []
     for key, name, color in _SEED:
-        await _upsert(db, key, name, color)
+        await _insert_if_absent(db, key, name, color)
         used.append(color)
     for key, name in _SEED_AUTO:
         color = next_color(used)
-        await _upsert(db, key, name, color)
+        await _insert_if_absent(db, key, name, color)
         used.append(color)
     seeded = {key for key, _, _ in _SEED} | {key for key, _ in _SEED_AUTO}
     for value in sorted(await db.bills.distinct("category")):
         if not isinstance(value, str) or not value or value in seeded:
             continue
         color = next_color([c.color for c in await list_categories(db)])
-        await _upsert(db, value, value.replace("_", " ").title(), color)
+        await _insert_if_absent(db, value, value.replace("_", " ").title(), color)
     await db.meta.update_one(
         {"_id": SEEDED_MARKER}, {"$set": {"at": datetime.now(UTC)}}, upsert=True
     )
