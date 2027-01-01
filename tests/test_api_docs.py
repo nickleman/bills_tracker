@@ -1,3 +1,6 @@
+import tomllib
+from pathlib import Path
+
 from httpx import AsyncClient
 
 
@@ -25,3 +28,11 @@ async def test_openapi_schema_lists_only_the_api(client: AsyncClient) -> None:
 
     assert paths
     assert [path for path in paths if not path.startswith("/api/v1/")] == []
+
+
+async def test_api_version_matches_the_project(client: AsyncClient) -> None:
+    project = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text())["project"]
+
+    info = (await client.get("/openapi.json")).json()["info"]
+
+    assert info["version"] == project["version"]
