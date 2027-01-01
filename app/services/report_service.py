@@ -31,6 +31,14 @@ from app.models.report import (
     WeekPoint,
 )
 from app.services.bill_service import ACTIVE
+from app.services.card_offsets import (
+    CREDIT_CARD_KEY,
+    CardPayment,
+    Charge,
+    Offset,
+    match_charges,
+    net,
+)
 from app.services.category_service import category_names, list_categories
 
 RangeKey = Literal["6m", "12m", "24m", "all", "custom"]
@@ -279,8 +287,32 @@ async def month_options(db: AsyncDatabase, today: date) -> list[date]:
     return month_starts(min(first, cur), cur)
 
 
+def _offsets_by_month(offsets: list[Offset], *, projected: bool) -> dict[date, dict[str, float]]:
+    """Month to source category to the amount left out of Credit Card."""
+    out: dict[date, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    for o in offsets:
+        if o.projected == projected:
+            out[month_start(o.day)][o.category] += o.amount
+    return out
+
+
+def _subtract_offsets(
+    by_month: dict[date, dict[str, float]], offsets: dict[date, dict[str, float]]
+) -> None:
+    """Make each month's Credit Card amount net, in place."""
+    for m, amounts in by_month.items():
+        if m in offsets:
+            amounts[CREDIT_CARD_KEY] = net(
+                amounts.get(CREDIT_CARD_KEY, 0), sum(offsets[m].values())
+            )
+
+
 async def _recent_paid(
-    db: AsyncDatabase, bills: dict[str, Bill], known: Mapping[str, Any], today: date
+    db: AsyncDatabase,
+    bills: dict[str, Bill],
+    known: Mapping[str, Any],
+    offsets: list[Offset],
+    today: date,
 ) -> tuple[dict[date, dict[str, float]], dict[date, int]]:
     """Per-category paid totals and payment counts for last and this calendar month,
     independent of the report range (which may exclude them)."""
@@ -295,19 +327,30 @@ async def _recent_paid(
         m = month_start(p["paid_date"].date())
         paid[m][_rk(bill.category, known)] += p["amount_paid"]
         counts[m] += 1
+    _subtract_offsets(paid, _offsets_by_month(offsets, projected=False))
     return paid, counts
 
 
-async def get_projection(db: AsyncDatabase, today: date) -> dict[date, dict[str, float]]:
-    cur = month_start(today)
-    known = await category_names(db)
-    out: dict[date, dict[str, float]] = {
-        cur + relativedelta(months=i): defaultdict(float) for i in range(4)
-    }
+@dataclass(frozen=True)
+class _ProjectedPayment:
+    day: date
+    category: str
+    amount: float
+    method: str | None
+
+
+async def _projected_payments(
+    db: AsyncDatabase, known: Mapping[str, Any], today: date
+) -> list[_ProjectedPayment]:
+    """Expected payments up to the horizon, each with the method it will likely use:
+    the autopay method, else the one last used."""
+    out: list[_ProjectedPayment] = []
     horizon = horizon_end(today)
     amounts: dict[str, list[float]] = defaultdict(list)
+    last_method: dict[str, str] = {}
     async for p in db.payments.find({}, sort=[("paid_date", -1)]):
         amounts[str(p["bill_id"])].append(p["amount_paid"])
+        last_method.setdefault(str(p["bill_id"]), p["payment_method"])
     async for doc in db.bills.find(ACTIVE):
         bill = Bill(**doc)
         if not bill.recurring and bill.status not in (BillStatus.upcoming, BillStatus.overdue):
@@ -317,8 +360,61 @@ async def get_projection(db: AsyncDatabase, today: date) -> dict[date, dict[str,
         )
         avg = average_of_last(amounts.get(str(bill.id), []))
         amount = avg if avg is not None else bill.amount
-        for occ in project_occurrences(bill.due_date.date(), delta, today, horizon):
-            out[month_start(occ)][_rk(bill.category, known)] += amount
+        method = (bill.autopay and bill.autopay_method) or last_method.get(str(bill.id))
+        out.extend(
+            _ProjectedPayment(occ, _rk(bill.category, known), amount, method)
+            for occ in project_occurrences(bill.due_date.date(), delta, today, horizon)
+        )
+    return out
+
+
+async def get_card_offsets(db: AsyncDatabase, today: date) -> list[Offset]:
+    """What to leave out of Credit Card, because it pays for bills counted elsewhere.
+
+    Matched over the whole history, whatever the report range, then on through the
+    projected payments.
+    """
+    known = await category_names(db)
+    if CREDIT_CARD_KEY not in known:
+        return []
+    bills = await _load_bills(db)
+    charges: list[Charge] = []
+    payments: list[CardPayment] = []
+
+    def add(day: date, category: str, amount: float, method: str | None, projected: bool) -> None:
+        if category == CREDIT_CARD_KEY:
+            payments.append(CardPayment(day, amount, projected))
+        elif method == PaymentMethod.card:
+            charges.append(Charge(day, amount, category))
+
+    # This week can run into next month, and the weekly totals count all of it.
+    sunday = today + timedelta(days=6 - today.weekday())
+    end = datetime.combine(max(month_end(today), sunday) + timedelta(days=1), time.min)
+    async for p in db.payments.find({"paid_date": {"$lt": end}}, sort=[("paid_date", 1)]):
+        bill = bills.get(str(p["bill_id"]))
+        if bill is not None:
+            category = _rk(bill.category, known)
+            add(p["paid_date"].date(), category, p["amount_paid"], p["payment_method"], False)
+    for e in await _projected_payments(db, known, today):
+        add(e.day, e.category, e.amount, e.method, True)
+    return match_charges(charges, payments)
+
+
+async def get_projection(
+    db: AsyncDatabase, today: date, offsets: list[Offset] | None = None
+) -> dict[date, dict[str, float]]:
+    """Projected spend per month and category, Credit Card net of `offsets`
+    (worked out here when not given)."""
+    cur = month_start(today)
+    known = await category_names(db)
+    if offsets is None:
+        offsets = await get_card_offsets(db, today)
+    out: dict[date, dict[str, float]] = {
+        cur + relativedelta(months=i): defaultdict(float) for i in range(4)
+    }
+    for e in await _projected_payments(db, known, today):
+        out[month_start(e.day)][e.category] += e.amount
+    _subtract_offsets(out, _offsets_by_month(offsets, projected=True))
     return out
 
 
@@ -337,7 +433,11 @@ async def get_monthly_report(
         any_payment = True
         paid[month_start(p["paid_date"].date())][_rk(bill.category, known)] += p["amount_paid"]
 
-    projection = await get_projection(db, today)
+    offsets = await get_card_offsets(db, today)
+    paid_offsets = _offsets_by_month(offsets, projected=False)
+    projected_offsets = _offsets_by_month(offsets, projected=True)
+    _subtract_offsets(paid, paid_offsets)
+    projection = await get_projection(db, today, offsets)
     cur = month_start(today)
     in_range = month_starts(start, end)
     all_months = list(in_range)
@@ -347,13 +447,19 @@ async def get_monthly_report(
     for m in all_months:
         keys.update(k for k, v in paid.get(m, {}).items() if v)
         keys.update(k for k, v in projection.get(m, {}).items() if v)
+        if m in paid_offsets or m in projected_offsets:
+            keys.add(CREDIT_CARD_KEY)  # even when nothing is left of it
     points: list[MonthPoint] = []
     chart_totals: dict[str, float] = defaultdict(float)
+    card_offset = 0.0
     for m in all_months:
         is_future = m > cur
         is_current = m == cur
         pbc = {} if is_future else paid.get(m, {})
         proj = projection.get(m, {}) if m >= cur else {}
+        paid_off = {} if is_future else paid_offsets.get(m, {})
+        proj_off = projected_offsets.get(m, {})
+        card_offset += sum(paid_off.values()) + sum(proj_off.values())
         for k in keys:
             chart_totals[k] += pbc.get(k, 0) + proj.get(k, 0)
         points.append(
@@ -366,19 +472,23 @@ async def get_monthly_report(
                 is_future=is_future,
                 paid_by_category={k: round(pbc.get(k, 0), 2) for k in sorted(keys)},
                 projected_by_category={k: round(proj.get(k, 0), 2) for k in sorted(keys)},
+                paid_card_offsets={k: round(v, 2) for k, v in sorted(paid_off.items())},
+                projected_card_offsets={k: round(v, 2) for k, v in sorted(proj_off.items())},
             )
         )
+    # Ranked by its full amount, so a card keeps its series when little is left of it.
+    chart_totals[CREDIT_CARD_KEY] += card_offset
 
     complete = await _complete_months(db, start, end, cur)
     prev = cur - relativedelta(months=1)
-    recent, _ = await _recent_paid(db, bills, known, today)
+    recent, _ = await _recent_paid(db, bills, known, offsets, today)
     next_month = cur + relativedelta(months=1)
     rows: list[CategoryRow] = []
     for cat in cats:
         c = cat.key
         total = sum(paid[m].get(c, 0) for m in in_range if m in paid)
         nxt = projection[next_month].get(c, 0)
-        if not total and not nxt:
+        if not total and not nxt and not (c == CREDIT_CARD_KEY and card_offset):
             continue
         avg = (
             sum(paid[m].get(c, 0) for m in complete if m in paid) / len(complete) if complete else 0
@@ -406,6 +516,7 @@ async def get_monthly_report(
         category_meta=meta,
         folded=folded,
         has_payments=any_payment,
+        card_offset=round(card_offset, 2),
     )
 
 
@@ -422,11 +533,12 @@ async def get_summary_report(
     by_month = {m.month: m for m in monthly.months}
     next_month = cur + relativedelta(months=1)
     # The headline tiles always describe today's months, whatever the range.
-    recent, counts = await _recent_paid(db, bills, names, today)
+    offsets = await get_card_offsets(db, today)
+    recent, counts = await _recent_paid(db, bills, names, offsets, today)
     paid_this_month = sum(recent[cur].values())
     paid_last_month = sum(recent[prev].values())
     cur_count = counts[cur]
-    projection = await get_projection(db, today)
+    projection = await get_projection(db, today, offsets)
     projected_next = round(sum(projection[next_month].values()), 2)
     cat_totals: dict[str, float] = defaultdict(float)
     methods: dict[str, int] = defaultdict(int)
@@ -436,6 +548,10 @@ async def get_summary_report(
             continue
         cat_totals[_rk(bill.category, names)] += p["amount_paid"]
         methods[PaymentMethod(p["payment_method"]).label] += 1
+    paid_offsets = [o for o in offsets if not o.projected]
+    card_offset = sum(o.amount for o in paid_offsets if start <= o.day <= end)
+    if card_offset:
+        cat_totals[CREDIT_CARD_KEY] = net(cat_totals[CREDIT_CARD_KEY], card_offset)
 
     complete = await _complete_months(db, start, end, cur)
     avg = sum(by_month[m].paid for m in complete) / len(complete) if complete else 0
@@ -446,6 +562,10 @@ async def get_summary_report(
     async for p in db.payments.find({"paid_date": _bounds(weeks[0], week_end)}):
         d = p["paid_date"].date()
         week_totals[d - timedelta(days=d.weekday())] += p["amount_paid"]
+    for o in paid_offsets:
+        week = o.day - timedelta(days=o.day.weekday())
+        if week in week_totals:
+            week_totals[week] = net(week_totals[week], o.amount)
 
     return SummaryReport(
         paid_this_month=round(paid_this_month, 2),
@@ -466,6 +586,7 @@ async def get_summary_report(
             NamedCount(name=n, count=c) for n, c in sorted(methods.items(), key=lambda kv: -kv[1])
         ],
         has_payments=monthly.has_payments,
+        card_offset=round(card_offset, 2),
     )
 
 

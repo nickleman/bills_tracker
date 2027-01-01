@@ -13,6 +13,9 @@ class MonthPoint(BaseModel):
     is_future: bool
     paid_by_category: dict[str, float]
     projected_by_category: dict[str, float]
+    # Left out of Credit Card, by the category the bill was paid under.
+    paid_card_offsets: dict[str, float]
+    projected_card_offsets: dict[str, float]
 
 
 class CategoryRow(BaseModel):
@@ -42,6 +45,7 @@ class MonthlyReport(BaseModel):
     category_meta: list[CategoryMeta]
     folded: list[str]
     has_payments: bool
+    card_offset: float
 
 
 class NamedAmount(BaseModel):
@@ -71,6 +75,7 @@ class SummaryReport(BaseModel):
     weekly: list[WeekPoint]
     methods: list[NamedCount]
     has_payments: bool
+    card_offset: float
 
 
 BillSort = Literal["name", "change", "spend", "recent"]
