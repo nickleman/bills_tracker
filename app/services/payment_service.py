@@ -1,3 +1,4 @@
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -63,6 +64,24 @@ def sort_and_filter(
     ordered = sorted(payments, key=lambda p: ((p.bill_name or "").casefold(), p.id))
     ordered.sort(key=lambda p: p.paid_date, reverse=True)
     return sorted(ordered, key=primary, reverse=dir == SortDir.desc)
+
+
+@dataclass(frozen=True)
+class YearTotal:
+    year: int
+    count: int
+    total: float
+
+
+async def totals_by_year(db: AsyncDatabase, bill_id: str) -> list[YearTotal]:
+    """What was paid on a bill in each calendar year that has payments, newest first."""
+    amounts: defaultdict[int, list[float]] = defaultdict(list)
+    async for doc in db.payments.find({"bill_id": bill_id}):
+        amounts[doc["paid_date"].year].append(doc["amount_paid"])
+    return [
+        YearTotal(year=year, count=len(paid), total=round(sum(paid), 2))
+        for year, paid in sorted(amounts.items(), reverse=True)
+    ]
 
 
 @dataclass(frozen=True)

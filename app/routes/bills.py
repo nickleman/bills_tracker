@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -16,7 +16,7 @@ from app.models.bill import (
 )
 from app.models.category import OTHER_KEY
 from app.models.payment import PaymentMethod
-from app.services import bill_service, category_service
+from app.services import bill_service, category_service, payment_service
 from app.views import templates
 
 # ---------------------------------------------------------------------------
@@ -167,13 +167,14 @@ async def bills_detail(
     bill = await bill_service.get_bill(db, bill_id)
     if not bill:
         raise HTTPException(status_code=404, detail="Bill not found")
-    has_payments = await bill_service.bill_has_payments(db, bill_id)
+    year_totals = await payment_service.totals_by_year(db, bill_id)
     return templates.TemplateResponse(
         request,
         "bills/detail.html",
         {
             "bill": bill,
-            "has_payments": has_payments,
+            "year_totals": year_totals,
+            "current_year": date.today().year,
             "cat_names": await category_service.category_names(db),
         },
     )
