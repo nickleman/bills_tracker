@@ -15,11 +15,14 @@
       <select id="bill_id" name="bill_id" required
               class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-600">
         <option value="">— Select a bill —</option>
-        {% for bill in bills %}
-        <option value="{{ bill.id }}"
-                {% if preselected_bill_id == bill.id %}selected{% endif %}>
-          {{ bill.name }} ({{ bill.amount | currency }})
-        </option>
+        {% for label, group in (("Due", due_bills), ("Paid", paid_bills)) if group %}
+        <optgroup label="{{ label }}">
+          {% for bill in group %}
+          <option value="{{ bill.id }}" {% if preselected_bill_id == bill.id %}selected{% endif %}>
+            {{ bill.name }}{% if label == "Due" %} ({{ bill.amount | currency }}){% endif %}
+          </option>
+          {% endfor %}
+        </optgroup>
         {% endfor %}
       </select>
     </div>

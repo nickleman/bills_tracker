@@ -92,12 +92,18 @@ async def payments_new(
     bill_id: str | None = None,
     db: AsyncDatabase = Depends(get_database),
 ):
-    bills = await bill_service.get_all_bills(db, status=BillStatus.upcoming)
+    bills = await bill_service.get_all_bills(db)
+    due = [b for b in bills if b.status != BillStatus.paid]
+    # Paid bills can be paid again: some recur without a regular schedule.
+    paid = sorted(
+        (b for b in bills if b.status == BillStatus.paid), key=lambda b: b.name.casefold()
+    )
     return templates.TemplateResponse(
         request,
         "payments/form.html",
         {
-            "bills": bills,
+            "due_bills": due,
+            "paid_bills": paid,
             "methods": PaymentMethod,
             "preselected_bill_id": bill_id,
         },
