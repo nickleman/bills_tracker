@@ -1,3 +1,4 @@
+import re
 from datetime import UTC, datetime, timedelta
 
 from httpx import AsyncClient
@@ -46,62 +47,76 @@ async def _bill(db, category: str, name: str = "B") -> str:
     return str(r.inserted_id)
 
 
-async def test_form_has_datalist(client: AsyncClient):
+def _options(html: str) -> list[tuple[str, str, bool]]:
+    """(value, label, selected) for each option of the category dropdown."""
+    select = re.search(r'<select id="category" name="category".*?</select>', html, re.S)
+    assert select
+    return [
+        (value, label.strip(), "selected" in attrs)
+        for value, attrs, label in re.findall(
+            r'<option value="([^"]*)"([^>]*)>(.*?)</option>', select[0], re.S
+        )
+    ]
+
+
+def _selected(html: str) -> list[str]:
+    return [value for value, _, selected in _options(html) if selected]
+
+
+async def test_new_form_is_dropdown_of_all_categories(client: AsyncClient):
     html = (await client.get("/bills/new")).text
-    assert 'name="category"' in html
-    assert 'list="category-options"' in html
-    assert 'value="Other"' in html
-    assert '<datalist id="category-options">' in html
-    assert '<option value="Medical">' in html
+    cats = await category_service.list_categories(get_database())
+    assert [(v, label) for v, label, _ in _options(html)] == [(c.key, c.name) for c in cats]
+    assert _selected(html) == ["other"]
+    assert "datalist" not in html
 
 
-async def test_form_edit_prefills_name(client: AsyncClient):
+async def test_edit_form_selects_bill_category(client: AsyncClient):
     bid = await _bill(get_database(), "credit_card")
+    assert _selected((await client.get(f"/bills/{bid}/edit")).text) == ["credit_card"]
+
+
+async def test_edit_form_selects_other_for_unknown_category(client: AsyncClient):
+    db = get_database()
+    bid = await _bill(db, "gone")
     html = (await client.get(f"/bills/{bid}/edit")).text
-    assert 'value="Credit Card"' in html
+    assert _selected(html) == ["other"]
+    assert 'name="category_original" value="other"' in html
 
 
-async def test_create_with_existing_name_casefold(client: AsyncClient):
+async def test_create_with_chosen_category(client: AsyncClient):
+    db = get_database()
+    r = await client.post("/bills", data={**FORM, "category": "credit_card"})
+    assert r.status_code == 303
+    assert await _stored_category(db) == "credit_card"
+
+
+async def test_create_with_unknown_category_is_rejected(client: AsyncClient):
     db = get_database()
     before = await _count(db)
-    r = await client.post("/bills", data={**FORM, "category": "  medical "})
-    assert r.status_code == 303
-    assert await _stored_category(db) == "medical"
+    r = await client.post("/bills", data={**FORM, "category": "Pets"})
+    assert r.status_code == 422
+    assert r.json() == {"detail": "Unknown category"}
+    assert await db.bills.count_documents({}) == 0
     assert await _count(db) == before
 
 
-async def test_create_with_new_name(client: AsyncClient):
+async def test_create_without_category_is_other(client: AsyncClient):
+    await client.post("/bills", data=FORM)
+    assert await _stored_category(get_database()) == "other"
+
+
+async def test_edit_with_unknown_category_is_rejected(client: AsyncClient):
     db = get_database()
-    await client.post("/bills", data={**FORM, "category": "Pets"})
-    assert await category_service.get_category(db, "pets")
-    assert await _stored_category(db) == "pets"
-
-
-async def test_create_blank_category_is_other(client: AsyncClient):
-    db = get_database()
-    await client.post("/bills", data={**FORM, "category": "  "})
-    assert await _stored_category(db) == "other"
-
-
-async def test_create_too_long_category_422(client: AsyncClient):
-    r = await client.post("/bills", data={**FORM, "category": "x" * 41})
+    bid = await _bill(db, "rent")
+    before = await _count(db)
+    r = await client.post(
+        f"/bills/{bid}/edit", data={**FORM, "category": "Car", "category_original": "rent"}
+    )
     assert r.status_code == 422
-
-
-async def test_invalid_form_creates_no_category(client: AsyncClient):
-    db = get_database()
-    r = await client.post("/bills", data={**FORM, "category": "Ghost", "due_date": "not-a-date"})
-    assert r.status_code == 422
-    assert await category_service.get_category(db, "ghost") is None
-
-
-async def test_edit_with_new_name(client: AsyncClient):
-    db = get_database()
-    bid = await _bill(db, "other")
-    r = await client.post(f"/bills/{bid}/edit", data={**FORM, "category": "Car"})
-    assert r.status_code == 303
-    assert await category_service.get_category(db, "car")
-    assert (await client.get(f"/api/v1/bills/{bid}")).json()["category"] == "car"
+    bill = (await client.get(f"/api/v1/bills/{bid}")).json()
+    assert (bill["category"], bill["name"]) == ("rent", "B")
+    assert await _count(db) == before
 
 
 API = {"name": "A", "amount": 5, "due_date": "2026-12-20T00:00:00"}
@@ -181,8 +196,7 @@ async def _stored(db, bid: str) -> str:
 async def test_edit_form_has_category_original(client: AsyncClient):
     bid = await _bill(get_database(), "credit_card")
     html = (await client.get(f"/bills/{bid}/edit")).text
-    assert 'name="category_original" value="Credit Card"' in html
-    assert 'name="category_original" value="Other"' in (await client.get("/bills/new")).text
+    assert 'name="category_original" value="credit_card"' in html
 
 
 async def test_stale_form_after_merge_keeps_bill(client: AsyncClient):
@@ -193,25 +207,11 @@ async def test_stale_form_after_merge_keeps_bill(client: AsyncClient):
     before = await _count(db)
     r = await client.post(
         f"/bills/{bid}/edit",
-        data={**FORM, "category": "Typo", "category_original": "Typo"},
+        data={**FORM, "category": typo.key, "category_original": typo.key},
     )
     assert r.status_code == 303
     assert await _stored(db, bid) == "medical"
     assert await category_service.get_category(db, "typo") is None
-    assert await _count(db) == before
-
-
-async def test_stale_form_after_rename_keeps_bill(client: AsyncClient):
-    db = get_database()
-    bid = await _bill(db, "taxes")
-    await category_service.update_category(db, "taxes", name="Tax")
-    before = await _count(db)
-    r = await client.post(
-        f"/bills/{bid}/edit",
-        data={**FORM, "category": "Taxes", "category_original": "Taxes"},
-    )
-    assert r.status_code == 303
-    assert await _stored(db, bid) == "taxes"
     assert await _count(db) == before
 
 
@@ -220,27 +220,24 @@ async def test_changed_category_still_applies(client: AsyncClient):
     bid = await _bill(db, "taxes")
     r = await client.post(
         f"/bills/{bid}/edit",
-        data={**FORM, "category": "Medical", "category_original": "Taxes"},
+        data={**FORM, "category": "medical", "category_original": "taxes"},
     )
     assert r.status_code == 303
     assert await _stored(db, bid) == "medical"
 
 
-async def test_edit_nonexistent_bill_creates_no_category(client: AsyncClient):
-    db = get_database()
-    before = await _count(db)
-    r = await client.post(
-        f"/bills/{'a' * 24}/edit",
-        data={**FORM, "category": "Brand New", "category_original": "Other"},
-    )
+async def test_edit_nonexistent_bill_404(client: AsyncClient):
+    r = await client.post(f"/bills/{'a' * 24}/edit", data={**FORM, "category": "medical"})
     assert r.status_code == 404
-    assert await _count(db) == before
 
 
-async def test_create_invalid_recurring_creates_no_category(client: AsyncClient):
-    db = get_database()
-    before = await _count(db)
-    r = await client.post("/bills", data={**FORM, "category": "Ghost", "recurring": "on"})
-    assert r.status_code >= 400
-    assert await category_service.get_category(db, "ghost") is None
-    assert await _count(db) == before
+async def test_create_invalid_date_422(client: AsyncClient):
+    r = await client.post("/bills", data={**FORM, "due_date": "not-a-date"})
+    assert r.status_code == 422
+    assert await get_database().bills.count_documents({}) == 0
+
+
+async def test_create_recurring_without_frequency_422(client: AsyncClient):
+    r = await client.post("/bills", data={**FORM, "category": "rent", "recurring": "on"})
+    assert r.status_code == 422
+    assert await get_database().bills.count_documents({}) == 0

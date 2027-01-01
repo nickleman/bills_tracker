@@ -145,17 +145,6 @@ async def test_create_key_collision(client):
     assert cat.key == "credit_card_2"
 
 
-async def test_resolve_or_create(client):
-    db = get_database()
-    before = len(await svc.list_categories(db))
-    assert await svc.resolve_or_create(db, "  medical ") == "medical"
-    assert len(await svc.list_categories(db)) == before
-    assert await svc.resolve_or_create(db, "") == "other"
-    assert await svc.resolve_or_create(db, "   ") == "other"
-    assert await svc.resolve_or_create(db, "Pets") == "pets"
-    assert len(await svc.list_categories(db)) == before + 1
-
-
 async def test_find_by_name(client):
     db = get_database()
     found = await svc.find_by_name(db, " CREDIT card ")

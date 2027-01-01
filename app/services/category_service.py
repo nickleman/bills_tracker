@@ -161,16 +161,6 @@ async def create_category(db: AsyncDatabase, name: str, color: str | None = None
         return Category.model_validate(doc)
 
 
-async def resolve_or_create(db: AsyncDatabase, typed: str) -> str:
-    typed = typed.strip()
-    if not typed:
-        return OTHER_KEY
-    existing = await find_by_name(db, typed)
-    if existing:
-        return existing.key
-    return (await create_category(db, typed)).key
-
-
 async def update_category(
     db: AsyncDatabase, key: str, name: str | None = None, color: str | None = None
 ) -> Category:
