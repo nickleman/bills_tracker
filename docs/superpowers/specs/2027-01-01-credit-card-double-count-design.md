@@ -27,7 +27,7 @@ A bill paid by credit card is counted in its own category, then again when the c
 - **Matching:** go through both in date order, charges first on the same day. Each card payment is reduced by earlier charges not yet subtracted, oldest first, and never below zero. Anything left carries forward to later card payments. Matching by date, not by month, also gives correct weekly totals: a payment on March 5 can't cover a charge on March 20.
 - **Starting point:** ignore charges more than one month before the first card payment. Otherwise, years of charges from before the card was tracked would wipe out its later payments.
 - **Across the range edge:** matching uses the full history. A charge from just before the selected range still reduces a card payment inside it.
-- **Projections:** matching continues through projected bills. A projected bill is a charge if its autopay method is Credit Card or, with no autopay method, if its latest payment was by credit card.
+- **Projections:** matching continues through projected bills. A card payment already made is never reduced by a bill that is only projected. A projected bill is a charge if its autopay method is Credit Card or, with no autopay method, if its latest payment was by credit card.
 - **No Credit Card bills:** nothing is subtracted, and the reports are unchanged.
 - **Hidden categories:** each month carries the amount subtracted per source category, for paid and projected separately. The browser adds back the amounts for unticked categories, without repeating the matching.
 - **Fully offset cards:** Credit Card keeps its chip and table row even when its net amount is zero, and is ranked by its full amount when small categories are folded into Other.

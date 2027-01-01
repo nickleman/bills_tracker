@@ -208,3 +208,32 @@ async def test_by_bill_stays_gross(client):
     visa = await _electric_and_visa()
     rows = await report_service.get_bill_rows(get_database(), T)
     assert next(r for r in rows if r.id == visa).trailing_12 == 500
+
+
+@pytest.mark.parametrize(
+    ("due", "visa_paid", "january"),
+    [
+        # Overdue, so expected today; the January 2 bill is also due before the card is.
+        (datetime(2026, 12, 2), datetime(2026, 12, 4), 160),
+        (datetime(2026, 12, 4), datetime(2026, 12, 4), 80),  # due today
+        (datetime(2026, 12, 5), datetime(2026, 12, 6), 80),  # card payment recorded ahead
+    ],
+)
+async def test_unpaid_bill_never_reduces_an_actual_payment(client, due, visa_paid, january):
+    db = get_database()
+    monthly = {"recurring": True, "frequency": "monthly"}
+    await make_bill(
+        db, name="Internet", category="utilities", amount=80.0, due_date=due,
+        autopay=True, autopay_method="card", **monthly,
+    )  # fmt: skip
+    visa = await make_bill(
+        db, name="Visa", category="credit_card", due_date=datetime(2027, 1, 3), **monthly
+    )
+    await make_payment(db, visa, visa_paid, 500, "check")
+    s = await _summary()
+    assert (s.paid_this_month, s.weekly[-1].total, s.card_offset) == (500, 500, 0)
+    assert [(c.name, c.amount) for c in s.category_totals] == [("Credit Card", 500)]
+    r = await _monthly()
+    dec, jan = _month(r, 2026, 12), _month(r, 2027, 1)
+    assert (dec.paid, dec.projected, dec.paid_card_offsets) == (500, 80, {})
+    assert jan.projected_card_offsets == {"utilities": january}

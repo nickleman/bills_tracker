@@ -385,7 +385,7 @@ async def get_card_offsets(db: AsyncDatabase, today: date) -> list[Offset]:
         if category == CREDIT_CARD_KEY:
             payments.append(CardPayment(day, amount, projected))
         elif method == PaymentMethod.card:
-            charges.append(Charge(day, amount, category))
+            charges.append(Charge(day, amount, category, projected))
 
     # This week can run into next month, and the weekly totals count all of it.
     sunday = today + timedelta(days=6 - today.weekday())

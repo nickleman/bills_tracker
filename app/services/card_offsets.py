@@ -6,7 +6,7 @@ card's bill is paid. The offsets say how much of each card payment to leave out.
 
 from collections import deque
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 from dateutil.relativedelta import relativedelta
@@ -23,6 +23,7 @@ class Charge:
     day: date
     amount: float
     category: str
+    projected: bool = False
 
 
 @dataclass(frozen=True)
@@ -44,32 +45,42 @@ class Offset:
     projected: bool
 
 
-def match_charges(charges: Iterable[Charge], payments: Iterable[CardPayment]) -> list[Offset]:
-    """Cover charges, oldest first, with the card payments made on or after their day.
-
-    What a payment can't cover carries forward to the next one. Charges more than
-    a month before the first payment are left out: that card wasn't tracked yet.
-    """
-    ordered = sorted((p for p in payments if p.amount > 0), key=lambda p: p.day)
-    if not ordered:
-        return []
-    start = ordered[0].day - relativedelta(months=1)
-    waiting = deque(sorted((c for c in charges if c.day >= start), key=lambda c: c.day))
-    covered = 0.0  # of the oldest waiting charge
+def _cover(charges: list[Charge], payments: list[CardPayment]) -> tuple[list[Offset], list[Charge]]:
+    """Offsets for the payments, and the charges (or parts of them) left uncovered."""
+    waiting = deque(sorted(charges, key=lambda c: c.day))
     out: list[Offset] = []
-    for payment in ordered:
+    for payment in sorted(payments, key=lambda p: p.day):
         left = payment.amount
         while waiting and waiting[0].day <= payment.day and left >= _HALF_CENT:
-            charge = waiting[0]
-            amount = min(left, charge.amount - covered)
+            charge = waiting.popleft()
+            amount = min(left, charge.amount)
             if amount > 0:
                 out.append(Offset(payment.day, charge.category, amount, payment.projected))
             left -= amount
-            covered += amount
-            if charge.amount - covered < _HALF_CENT:
-                waiting.popleft()
-                covered = 0.0
-    return out
+            if charge.amount - amount >= _HALF_CENT:
+                waiting.appendleft(replace(charge, amount=charge.amount - amount))
+    return out, list(waiting)
+
+
+def match_charges(charges: Iterable[Charge], payments: Iterable[CardPayment]) -> list[Offset]:
+    """Cover charges, oldest first, with the card payments made on or after their day.
+
+    What a payment can't cover carries forward to the next one. A payment already
+    made never covers a charge that is only expected. Charges more than a month
+    before the first payment are left out: that card wasn't tracked yet.
+    """
+    payments = [p for p in payments if p.amount > 0]
+    if not payments:
+        return []
+    start = min(p.day for p in payments) - relativedelta(months=1)
+    charges = [c for c in charges if c.day >= start]
+    made, left = _cover(
+        [c for c in charges if not c.projected], [p for p in payments if not p.projected]
+    )
+    expected, _ = _cover(
+        left + [c for c in charges if c.projected], [p for p in payments if p.projected]
+    )
+    return made + expected
 
 
 def net(gross: float, offset: float) -> float:

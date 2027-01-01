@@ -82,3 +82,16 @@ def test_cents_leave_no_sliver_behind() -> None:
 def test_net_never_negative() -> None:
     assert str(net(0.3, 0.1 + 0.2)) == "0.0"
     assert net(500, 120) == 380
+
+
+def test_actual_payment_skips_projected_charge() -> None:
+    expected = Charge(d(3, 1), 80, "utilities", projected=True)
+    got = match_charges(
+        [expected, charge(3, 2, 30, "rent")], [pay(3, 10, 500), pay(4, 10, 500, projected=True)]
+    )
+    assert got == [off(3, 10, "rent", 30), Offset(d(4, 10), "utilities", 80, True)]
+
+
+def test_projected_payment_covers_what_actual_ones_left() -> None:
+    got = match_charges([charge(3, 1, 120, "rent")], [pay(3, 10, 100), pay(4, 10, 500, True)])
+    assert got == [off(3, 10, "rent", 100), Offset(d(4, 10), "rent", 20, True)]
