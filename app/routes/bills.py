@@ -56,12 +56,9 @@ async def _table_context(
     }
 
 
-async def _resolve_category(db: AsyncDatabase, typed: str) -> str:
-    """Typed name to key, creating the category if new. Call only after other input is validated."""
-    try:
-        return await category_service.resolve_or_create(db, typed)
-    except category_service.CategoryError:
-        raise HTTPException(status_code=422, detail="Invalid category name") from None
+async def _require_category(db: AsyncDatabase, key: str) -> None:
+    if await category_service.get_category(db, key) is None:
+        raise HTTPException(status_code=422, detail="Unknown category")
 
 
 @web_router.get("/bills", response_class=HTMLResponse)
@@ -117,7 +114,7 @@ async def bills_create(
     name: str = Form(...),
     amount: float = Form(...),
     due_date: str = Form(...),
-    category: str = Form(""),
+    category: str = Form(OTHER_KEY),
     status: BillStatus = Form(BillStatus.upcoming),
     recurring: str = Form("off"),
     frequency: str | None = Form(None),
@@ -145,7 +142,7 @@ async def bills_create(
             name=name,
             amount=amount,
             due_date=due_dt,
-            category=OTHER_KEY,
+            category=category,
             status=status,
             recurring=is_recurring,
             frequency=freq,
@@ -156,7 +153,7 @@ async def bills_create(
     except ValidationError as exc:
         detail = exc.errors(include_url=False, include_context=False)
         raise HTTPException(status_code=422, detail=detail) from None
-    bill_data.category = await _resolve_category(db, category)
+    await _require_category(db, category)
     await bill_service.create_bill(db, bill_data)
     return RedirectResponse(url="/bills", status_code=303)
 
@@ -214,7 +211,7 @@ async def bills_update(
     name: str = Form(...),
     amount: float = Form(...),
     due_date: str = Form(...),
-    category: str = Form(""),
+    category: str = Form(OTHER_KEY),
     category_original: str | None = Form(None),
     status: BillStatus = Form(BillStatus.upcoming),
     recurring: str = Form("off"),
@@ -251,11 +248,11 @@ async def bills_update(
     )
     if not await bill_service.get_bill(db, bill_id):
         raise HTTPException(status_code=404, detail="Bill not found")
-    # An untouched field means "keep the bill's category": the name it was
-    # rendered with may since have been merged or renamed, and re-resolving
-    # it would resurrect the old category.
+    # An untouched dropdown means "keep the bill's category": the one it was
+    # rendered with may since have been merged into another and no longer exist.
     if category != category_original:
-        update_data.category = await _resolve_category(db, category)
+        await _require_category(db, category)
+        update_data.category = category
     await bill_service.update_bill(db, bill_id, update_data)
     return RedirectResponse(url=f"/bills/{bill_id}", status_code=303)
 
@@ -289,11 +286,6 @@ async def bills_unarchive(bill_id: str, db: AsyncDatabase = Depends(get_database
 # ---------------------------------------------------------------------------
 
 api_router = APIRouter(prefix="/bills", tags=["bills-api"])
-
-
-async def _require_category(db: AsyncDatabase, key: str) -> None:
-    if await category_service.get_category(db, key) is None:
-        raise HTTPException(status_code=422, detail="Unknown category")
 
 
 @api_router.get("", response_model=list[dict])
