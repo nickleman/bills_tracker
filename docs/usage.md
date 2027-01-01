@@ -61,6 +61,8 @@ You can delete a bill only if it has no payments. This can't be undone.
 
 Choose **Record Payment** on the Payments page or on a bill's page, or **Pay** on the dashboard. The list of bills shows the ones that are due first, then the paid ones.
 
+**Credit Card** and **Debit Card** are separate payment methods. Choose the right one, because [reports](#reports) treat credit card payments differently.
+
 What happens to the bill depends on its type:
 
 | Bill | After a payment |
@@ -98,6 +100,8 @@ The range buttons cover the last 6, 12 or 24 months, everything, or a custom ran
 - **Overview:** this month, last month, next month's projection and the monthly average, with charts by category, week and payment method.
 - **Monthly spend:** totals for each month, overall and by category. Untick a category to hide it.
 - **By bill:** payments over time for one bill, with its average, highest and lowest.
+
+**Bills paid by credit card** count once on Overview and Monthly spend. They count in their own category, and are subtracted from your later payments on bills in the Credit Card category. Anything a card payment can't cover carries over to the next one. Unticking a category on Monthly spend puts its bills back into Credit Card. All credit cards are treated as one, so bills paid with a card you don't track here are subtracted too. By bill always shows the full payments.
 
 On a phone, a long range makes the monthly charts wider than the screen. They open on the latest months; swipe to see earlier ones.
 
