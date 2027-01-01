@@ -13,52 +13,22 @@
   </a>
 </div>
 
-<div class="bg-white rounded-xl shadow-sm border border-slate-200">
-  {% if payments %}
-  <table class="w-full text-sm">
-    <thead class="bg-slate-50 text-slate-500 text-xs uppercase">
-      <tr>
-        <th class="px-6 py-3 text-left">Bill</th>
-        <th class="px-6 py-3 text-left">Date Paid</th>
-        <th class="px-6 py-3 text-right">Amount Paid</th>
-        <th class="px-6 py-3 text-center">Method</th>
-        <th class="px-6 py-3 text-left">Notes</th>
-        <th class="px-6 py-3 text-center">Actions</th>
-      </tr>
-    </thead>
-    <tbody class="divide-y divide-slate-100">
-      {% for payment in payments %}
-      <tr class="hover:bg-slate-50 transition">
-        <td class="px-6 py-3 font-medium text-slate-800">{{ payment.bill_name }}</td>
-        <td class="px-6 py-3 text-slate-600">{{ payment.paid_date | date_fmt }}</td>
-        <td class="px-6 py-3 text-right font-semibold text-green-700">{{ payment.amount_paid | currency }}</td>
-        <td class="px-6 py-3 text-center">
-          <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
-            {{ payment.payment_method.label }}
-          </span>
-        </td>
-        <td class="px-6 py-3 text-slate-500 text-xs">{{ payment.notes or '—' }}</td>
-        <td class="px-6 py-3 text-center">
-          <form method="post" action="/payments/{{ payment.id }}/delete"
-                onsubmit="return confirm('Delete this payment?')">
-            <button type="submit" title="Delete"
-                    class="text-slate-400 hover:text-red-600 transition">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-              </svg>
-            </button>
-          </form>
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <p class="px-6 py-12 text-center text-slate-400 text-sm">
-    No payments recorded yet.
-    <a href="/payments/new" class="text-green-600 hover:underline ml-1">Record your first payment</a>
-  </p>
-  {% endif %}
+<form id="payment-filter" class="mb-4" onsubmit="return false" hx-sync="this:replace"
+      hx-get="/payments/table" hx-target="#payment-table"
+      hx-trigger="input changed delay:200ms from:input[name=q], submit">
+  <input type="search" name="q" value="{{ q }}" autocomplete="off" placeholder="Search bill, date, amount, method, notes"
+         aria-label="Search payments"
+         class="w-full sm:w-80 text-sm px-3 py-2 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-green-700/40">
+  {% if bill_id %}<input type="hidden" name="bill_id" value="{{ bill_id }}">{% endif %}
+</form>
+
+<div id="payment-table" class="bg-white rounded-xl shadow-sm border border-slate-200">
+  {% include "payments/_table.html" %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+</script>
 {% endblock %}

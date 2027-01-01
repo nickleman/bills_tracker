@@ -1,22 +1,110 @@
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.models.bill import BillFrequency
-from app.models.payment import Payment, PaymentCreate
+from app.models.bill import BillFrequency, SortDir
+from app.models.payment import Payment, PaymentCreate, PaymentSortKey
+
+PAGE_SIZE = 50
 
 
 async def get_all_payments(db: AsyncDatabase, bill_id: str | None = None) -> list[Payment]:
     query: dict = {}
     if bill_id and ObjectId.is_valid(bill_id):
         query["bill_id"] = bill_id
+    names = {str(b["_id"]): b["name"] async for b in db.bills.find({}, {"name": 1})}
     payments = []
     async for doc in db.payments.find(query).sort("paid_date", -1):
-        bill = await db.bills.find_one({"_id": ObjectId(doc["bill_id"])})
-        doc["bill_name"] = bill["name"] if bill else "Unknown"
+        doc["bill_name"] = names.get(str(doc["bill_id"]), "Unknown")
         payments.append(Payment(**doc))
     return payments
+
+
+def _search_text(p: Payment) -> str:
+    """Everything the row displays, plus the amount without separators."""
+    return " ".join(
+        (
+            p.bill_name or "",
+            p.payment_method.label,
+            p.notes or "",
+            p.paid_date.strftime("%b %d, %Y"),
+            f"${p.amount_paid:,.2f}",
+            f"{p.amount_paid:.2f}",
+        )
+    ).casefold()
+
+
+def sort_and_filter(
+    payments: list[Payment],
+    q: str | None = None,
+    sort: PaymentSortKey = PaymentSortKey.date,
+    dir: SortDir = SortDir.desc,
+) -> list[Payment]:
+    """Keep payments matching every word of q, then sort. Ties break newest first, then by name."""
+    words = (q or "").casefold().split()
+    if words:
+        payments = [p for p in payments if all(w in _search_text(p) for w in words)]
+
+    def primary(p: Payment) -> Any:
+        match sort:
+            case PaymentSortKey.bill:
+                return (p.bill_name or "").casefold()
+            case PaymentSortKey.amount:
+                return p.amount_paid
+            case PaymentSortKey.method:
+                return p.payment_method.label.casefold()
+            case _:
+                return p.paid_date
+
+    # Stable passes, least significant first; the id keeps page boundaries deterministic.
+    ordered = sorted(payments, key=lambda p: ((p.bill_name or "").casefold(), p.id))
+    ordered.sort(key=lambda p: p.paid_date, reverse=True)
+    return sorted(ordered, key=primary, reverse=dir == SortDir.desc)
+
+
+@dataclass(frozen=True)
+class PaymentPage:
+    items: list[Payment]
+    page: int
+    pages: int
+    total: int
+    first: int
+    last: int
+
+
+def paginate(payments: list[Payment], page: int, size: int = PAGE_SIZE) -> PaymentPage:
+    """Slice out one page, clamping the page number to the pages that exist."""
+    total = len(payments)
+    pages = max(1, -(-total // size))
+    page = min(max(page, 1), pages)
+    start = (page - 1) * size
+    items = payments[start : start + size]
+    return PaymentPage(
+        items=items,
+        page=page,
+        pages=pages,
+        total=total,
+        first=start + 1 if items else 0,
+        last=start + len(items),
+    )
+
+
+def page_links(page: int, pages: int) -> list[int | None]:
+    """Page numbers to link: first, last and the current page's neighbours. None marks a gap."""
+    shown = sorted({1, pages, *range(max(1, page - 1), min(pages, page + 1) + 1)})
+    links: list[int | None] = []
+    previous = 0
+    for n in shown:
+        if n - previous == 2:
+            links.append(n - 1)
+        elif n - previous > 2:
+            links.append(None)
+        links.append(n)
+        previous = n
+    return links
 
 
 async def get_payment(db: AsyncDatabase, payment_id: str) -> Payment | None:
