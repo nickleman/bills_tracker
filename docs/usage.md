@@ -1,0 +1,118 @@
+# Using Bills Tracker
+
+- [Dashboard](#dashboard)
+- [Bills](#bills)
+- [Payments](#payments)
+- [Categories](#categories)
+- [Reports](#reports)
+- [JSON API](#json-api)
+
+## Dashboard
+
+The cards at the top count your bills by status; click one to see those bills.
+
+Below them are the upcoming bills due within the next 7 days, with what you paid last time. The menu changes the window to 2 weeks, 3 weeks or 1 month, and the app remembers your choice. Upcoming bills whose due date has passed stay in this list until you pay them. **Pay** opens the payment form for that bill.
+
+## Bills
+
+### Adding a bill
+
+Choose **Add Bill**, then fill in the name, amount, due date and category. For a bill that repeats, tick **Recurring bill** and pick how often: weekly, monthly, quarterly, biannual (twice a year), yearly or biennial (every two years).
+
+**Autopay** is a note to yourself about how a recurring bill gets paid. The app doesn't pay anything or record the payment for you.
+
+### Status
+
+| Status | Meaning |
+|---|---|
+| Upcoming | Waiting to be paid |
+| Paid | Nothing to pay right now |
+| Overdue | You marked it overdue |
+
+The app never changes a bill to overdue by itself. To mark one, edit the bill and set its status.
+
+On the Bills page, the **Paid** filter also includes recurring bills whose latest period has been paid, even though their status is already upcoming for the next one.
+
+### Bills that come up now and then
+
+Some bills repeat without a schedule, such as a doctor's office. Add the bill once, without ticking **Recurring bill**, and record a payment each time. It stays marked paid in between.
+
+If a new one arrives and you won't pay it right away, edit the bill: set the new amount and due date, and change the status to upcoming.
+
+### Finding bills
+
+Search by name, click a column heading to sort, and use the status buttons to filter.
+
+### The bill page
+
+Click a bill's name to see its details and **Paid by Year**, which lists the number of payments and the total for each year.
+
+### Archiving and deleting
+
+Archive a bill you no longer have. It disappears from the dashboard, the bills list, the payment form and projections, but its payments still count in reports. The **Archived** filter on the Bills page shows archived bills, and you can unarchive one at any time.
+
+You can delete a bill only if it has no payments. This can't be undone.
+
+## Payments
+
+### Recording a payment
+
+Choose **Record Payment** on the Payments page or on a bill's page, or **Pay** on the dashboard. The list of bills shows the ones that are due first, then the paid ones.
+
+What happens to the bill depends on its type:
+
+| Bill | After a payment |
+|---|---|
+| One-time | Marked paid |
+| Recurring, payment made after the previous due date | The due date moves forward one period, and the status becomes upcoming |
+| Recurring, payment made on or before the previous due date | Nothing changes; the payment is only added to the history |
+
+The last row lets you add old payments without disturbing the next due date. For a quarterly bill due on May 10, the previous due date is February 10. A payment dated February 11 or later moves the bill to August 10; an earlier one is only recorded.
+
+If you pay the next period that far ahead, such as two months at once, edit the bill to move its due date yourself.
+
+### Finding payments
+
+The search box looks at the bill name, date, amount, method and notes, and every word has to match. For example, `electric 2025` finds electric payments from 2025, and `check mar` finds checks from March.
+
+Click a column heading to sort. Your search, sort and page are part of the address, so you can refresh or bookmark the view.
+
+### Correcting a payment
+
+Payments can't be edited. Delete the wrong one and record it again. Deleting a payment doesn't change the bill, so check the bill's due date and status afterwards.
+
+## Categories
+
+The Categories page is where you add, rename, recolour, merge and delete categories.
+
+- **Merging** moves every bill from one category into another, then removes the first.
+- **Deleting** works only for a category with no bills, including archived ones. Merge it instead if it's in use.
+- **Other** can be renamed but not deleted or merged away.
+
+## Reports
+
+The range buttons cover the last 6, 12 or 24 months, everything, or a custom range of whole months. The app remembers the range you used last.
+
+- **Overview:** this month, last month, next month's projection and the monthly average, with charts by category, week and payment method.
+- **Monthly spend:** totals for each month, overall and by category. Untick a category to hide it.
+- **By bill:** payments over time for one bill, with its average, highest and lowest.
+
+The monthly charts can show a trend line, either straight or a 3-month average.
+
+**Projections** cover the rest of this month and the next three. Each one uses the average of the bill's last three payments, or the bill's amount if it has none.
+
+## JSON API
+
+Everything is also available as JSON under `/api/v1`. Interactive documentation is at `/docs`, linked as **API Docs** in the sidebar.
+
+```bash
+# Upcoming bills
+curl 'http://127.0.0.1:8080/api/v1/bills?status=upcoming'
+
+# Record a payment
+curl -X POST http://127.0.0.1:8080/api/v1/payments \
+  -H 'Content-Type: application/json' \
+  -d '{"bill_id": "<id>", "amount_paid": 45.27, "paid_date": "2026-11-17T00:00:00", "payment_method": "bank_transfer"}'
+```
+
+Payment methods are `cash`, `card`, `check`, `bank_transfer`, `paypal_venmo` and `other`. Bills refer to a category by its `key`, which `GET /api/v1/categories` lists.
