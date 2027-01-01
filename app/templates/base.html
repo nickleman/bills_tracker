@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{% block title %}Bills Tracker{% endblock %}</title>
   <link rel="icon" type="image/x-icon" href="{{ url_for('static', path='/favicon.ico') }}" />
-  <link rel="stylesheet" href="{{ url_for('static', path='/css/site.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', path='/css/site.css') }}?v={{ request.app.version }}" />
   {% block head %}{% endblock %}
   <script src="https://unpkg.com/htmx.org@2.0.11/dist/htmx.min.js"></script>
 </head>
@@ -88,7 +88,7 @@
     {% block content %}{% endblock %}
   </main>
 
-  <script src="/static/js/main.js"></script>
+  <script src="/static/js/main.js?v={{ request.app.version }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -242,4 +242,4 @@ With TinyMongo, stop the app and copy its data folder.
 | The app keeps restarting | `/var/log/bills_tracker/supervisor.log`. An unreachable database or wrong password stops it from starting. |
 | `/run/bills_tracker` is missing after a reboot | The `tmpfiles.d` file from [System setup](#2-system-setup) |
 | Pages load without styling | Whether `www-data` is in the `webapp` group and nginx was restarted afterwards |
-| Styling looks wrong after an upgrade | The browser may have old CSS for up to 5 days; force a refresh |
+| Styling looks wrong after an upgrade | Browsers keep CSS and JavaScript for up to 5 days, but fetch new copies when the version number changes. If it didn't change, force a refresh. |
