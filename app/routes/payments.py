@@ -14,7 +14,7 @@ from app.views import query_with, templates
 # Web (HTML) routes
 # ---------------------------------------------------------------------------
 
-web_router = APIRouter(tags=["payments-web"])
+web_router = APIRouter(tags=["payments-web"], include_in_schema=False)
 
 
 def _view_params(

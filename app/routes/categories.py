@@ -23,7 +23,7 @@ COLOR_ERROR = "Pick one of the palette colours."
 # Web (HTML) routes
 # ---------------------------------------------------------------------------
 
-web_router = APIRouter(tags=["categories-web"])
+web_router = APIRouter(tags=["categories-web"], include_in_schema=False)
 
 
 def _error_message(error: str | None, count: int | str | None, field: str | None) -> str | None:

@@ -6,7 +6,7 @@ from app.database import get_database
 from app.services import bill_service, category_service
 from app.views import templates
 
-router = APIRouter(tags=["dashboard"])
+router = APIRouter(tags=["dashboard"], include_in_schema=False)
 
 _ONE_YEAR = 365 * 24 * 60 * 60
 

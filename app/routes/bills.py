@@ -23,7 +23,7 @@ from app.views import templates
 # Web (HTML) routes
 # ---------------------------------------------------------------------------
 
-web_router = APIRouter(tags=["bills-web"])
+web_router = APIRouter(tags=["bills-web"], include_in_schema=False)
 
 
 async def _table_context(
