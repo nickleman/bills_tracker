@@ -101,6 +101,8 @@ Pages are rendered on the server. [htmx](https://htmx.org) replaces parts of the
 
 Report charts use Chart.js, which is included in `app/static/js/vendor`. `reports.js` draws them from JSON in the page, and `trend.js` has the trend calculations as plain functions so that Node can test them.
 
+Below 1024px (Tailwind's `lg`), the sidebar becomes a drawer, which `main.js` opens and closes, and tables with the `stack-table` class show each row as a card. `stack-table` is defined in `assets/css/input.css`. Check new pages at phone width, about 390px.
+
 The compiled `app/static/css/site.css` is committed. Rebuild it when you use a Tailwind class that isn't in it yet:
 
 ```bash
@@ -170,4 +172,4 @@ The repository is public, so keep real bills, providers, hostnames and passwords
 
 Add Python dependencies with `uv add` (or `uv add --dev`), and commit `uv.lock` with `pyproject.toml`.
 
-To change the version number, run `uv version 1.6.0` with the new number. The app reads it from the installed package, so the sidebar and the API docs show it too.
+To change the version number, run `uv version 1.7.0` with the new number. The app reads it from the installed package, so the sidebar and the API docs show it too.

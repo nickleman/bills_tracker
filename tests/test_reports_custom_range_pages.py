@@ -156,6 +156,6 @@ async def test_custom_cookie_floored_at_2000(client, fixed_today):  # noqa: F811
 
 async def test_custom_popover_hook(client, fixed_today):  # noqa: F811
     r = await client.get("/reports")
-    assert '<details class="relative" data-popover>' in r.text
+    assert '<details class="sm:relative" data-popover>' in r.text
     js = await client.get("/static/js/main.js")
     assert "details[data-popover][open]" in js.text

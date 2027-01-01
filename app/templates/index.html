@@ -10,7 +10,7 @@
 </div>
 
 <!-- Stats cards -->
-<div class="grid grid-cols-2 xl:grid-cols-4 gap-5 mb-8">
+<div class="grid grid-cols-2 xl:grid-cols-4 gap-3 lg:gap-5 mb-8">
   <a href="/bills"
      class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 hover:border-slate-300 hover:shadow-md transition block">
     <p class="text-xs font-medium text-slate-500 uppercase tracking-wide">Total Bills</p>
@@ -35,7 +35,7 @@
 
 <!-- Bills due soon -->
 <div class="bg-white rounded-xl shadow-sm border border-slate-200 mb-8">
-  <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+  <div class="px-4 lg:px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
     <h2 class="font-semibold text-slate-700">
       Due in the Next {{ days_label.get(days, days ~ " Days") }}
     </h2>
@@ -55,8 +55,8 @@
     </div>
   </div>
   {% if due_soon %}
-  <table class="w-full text-sm">
-    <thead class="bg-slate-50 text-slate-500 text-xs uppercase">
+  <table class="stack-table w-full text-sm">
+    <thead class="max-lg:hidden! bg-slate-50 text-slate-500 text-xs uppercase">
       <tr>
         <th class="px-6 py-3 text-left">Name</th>
         <th class="px-6 py-3 text-left">Category</th>
@@ -70,22 +70,23 @@
     <tbody class="divide-y divide-slate-100">
       {% for bill in due_soon %}
       <tr class="hover:bg-slate-50 transition">
-        <td class="px-6 py-3 font-medium text-slate-800">
+        <td class="max-lg:order-1 px-6 py-3 font-medium text-slate-800">
           <a href="/bills/{{ bill.id }}" class="hover:text-green-700 transition">{{ bill.name }}</a>
         </td>
-        <td class="px-6 py-3 text-slate-500">{{ cat_names[bill.category] }}</td>
-        <td class="px-6 py-3 text-slate-600">{{ bill.due_date | date_fmt }}</td>
-        <td class="px-6 py-3 text-right font-semibold text-slate-800">{{ bill.amount | currency }}</td>
+        <td class="max-lg:order-5 max-lg:col-span-full px-6 py-3 text-slate-500">{{ cat_names[bill.category] }}</td>
+        <td class="max-lg:order-3 lg:max-xl:whitespace-nowrap px-6 py-3 text-slate-600"><span class="lg:hidden">Due </span>{{ bill.due_date | date_fmt }}</td>
+        <td class="max-lg:order-2 px-6 py-3 text-right font-semibold text-slate-800">{{ bill.amount | currency }}</td>
         {% set prev = last_paid.get(bill.id) %}
-        <td class="px-6 py-3 text-right text-slate-500">
+        <td class="max-lg:hidden px-6 py-3 text-right text-slate-500">
           {{ prev.amount | currency if prev else "N/A" }}
         </td>
-        <td class="px-6 py-3 text-slate-500">
+        <td class="max-lg:order-6 max-lg:col-span-full px-6 py-3 text-slate-500{% if not prev %} max-lg:hidden{% endif %}">
+          {% if prev %}<span class="lg:hidden">Last paid {{ prev.amount | currency }} on </span>{% endif %}
           {{ prev.date | date_fmt if prev else "N/A" }}
         </td>
-        <td class="px-6 py-3 text-center">
+        <td class="max-lg:order-4 px-6 py-3 text-right lg:text-center">
           <a href="/payments/new?bill_id={{ bill.id }}"
-             class="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-md hover:bg-green-200 transition">
+             class="max-lg:inline-block text-xs max-lg:text-sm max-lg:px-4 max-lg:py-1.5 bg-green-100 text-green-700 px-2 py-1 rounded-md hover:bg-green-200 transition">
             Pay
           </a>
         </td>

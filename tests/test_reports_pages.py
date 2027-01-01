@@ -1,10 +1,20 @@
 import json
 import re
+from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from httpx import AsyncClient
 
 from app.database import get_database
 from app.views import query_with
-from tests.report_fixtures import fixed_today, seed_bills, seed_monthly  # noqa: F401
+from tests.report_fixtures import (  # noqa: F401
+    fixed_today,
+    make_bill,
+    make_payment,
+    seed_bills,
+    seed_monthly,
+)
 
 
 def _embedded(html: str, el_id: str) -> dict:
@@ -286,3 +296,19 @@ async def test_q_is_stripped(client, fixed_today):  # noqa: F811
     assert 'value="net"' in r.text
     r = await client.get("/reports/bills/list", params={"q": "   "})
     assert "Electric" in r.text and "Netflix" in r.text
+
+
+@pytest.mark.parametrize("path", ["/reports", "/reports/monthly"])
+async def test_monthly_charts_keep_a_minimum_width_per_month_on_phones(
+    client: AsyncClient, path: str
+) -> None:
+    bill_id = await make_bill(get_database())
+    await make_payment(get_database(), bill_id, datetime(2020, 1, 15), 50.0)
+
+    html = (await client.get(f"{path}?range=all")).text
+
+    months = len(_embedded(html, "report-monthly")["months"])
+    assert months > 60
+    charts = html.count('data-chart="monthly-')
+    assert html.count("data-chart-scroll class") == charts
+    assert html.count(f"--chart-width: {months * 16}px") == charts

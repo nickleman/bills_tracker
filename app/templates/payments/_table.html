@@ -25,34 +25,35 @@
 <input type="hidden" name="sort" value="{{ sort }}" form="payment-filter">
 <input type="hidden" name="dir" value="{{ sort_dir }}" form="payment-filter">
   {% if payments %}
-  <table class="w-full text-sm">
+  <table class="stack-table w-full text-sm">
     <thead class="bg-slate-50 text-slate-500 text-xs uppercase">
       <tr>
+        <th class="lg:hidden font-medium normal-case">Sort by</th>
         {{ sort_th("bill", "Bill", "text-left") }}
         {{ sort_th("date", "Date Paid", "text-left") }}
         {{ sort_th("amount", "Amount Paid", "text-right") }}
         {{ sort_th("method", "Method", "text-center") }}
-        <th class="px-6 py-3 text-left">Notes</th>
-        <th class="px-6 py-3 text-center">Actions</th>
+        <th class="max-lg:hidden px-6 py-3 text-left">Notes</th>
+        <th class="max-lg:hidden px-6 py-3 text-center">Actions</th>
       </tr>
     </thead>
     <tbody class="divide-y divide-slate-100">
       {% for payment in payments %}
-      <tr class="hover:bg-slate-50 transition">
-        <td class="px-6 py-3 font-medium text-slate-800">{{ payment.bill_name }}</td>
-        <td class="px-6 py-3 text-slate-600">{{ payment.paid_date | date_fmt }}</td>
-        <td class="px-6 py-3 text-right font-semibold text-green-700">{{ payment.amount_paid | currency }}</td>
-        <td class="px-6 py-3 text-center">
+      <tr class="max-lg:grid-cols-[minmax(0,1fr)_auto_auto]! hover:bg-slate-50 transition">
+        <td class="max-lg:order-1 px-6 py-3 font-medium text-slate-800">{{ payment.bill_name }}</td>
+        <td class="max-lg:order-4 lg:max-xl:whitespace-nowrap px-6 py-3 text-slate-600">{{ payment.paid_date | date_fmt }}</td>
+        <td class="max-lg:order-2 px-6 py-3 text-right font-semibold text-green-700">{{ payment.amount_paid | currency }}</td>
+        <td class="max-lg:order-5 px-6 py-3 text-center max-lg:text-right">
           <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
             {{ payment.payment_method.label }}
           </span>
         </td>
-        <td class="px-6 py-3 text-slate-500 text-xs">{{ payment.notes or '—' }}</td>
-        <td class="px-6 py-3 text-center">
+        <td class="max-lg:order-6 max-lg:col-span-full px-6 py-3 text-slate-500 text-xs max-lg:wrap-anywhere{% if not payment.notes %} max-lg:hidden{% endif %}">{{ payment.notes or '—' }}</td>
+        <td class="max-lg:order-3 max-lg:row-span-2 px-6 py-3 text-center">
           <form method="post" action="/payments/{{ payment.id }}/delete{{ query_with(params) }}"
                 onsubmit="return confirm('Delete this payment?')">
             <button type="submit" title="Delete"
-                    class="text-slate-400 hover:text-red-600 transition">
+                    class="max-lg:p-3 max-lg:-mr-3 text-slate-400 hover:text-red-600 transition">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                       d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
@@ -66,9 +67,9 @@
   </table>
   {% if page.pages > 1 %}
   <nav id="payment-pages" aria-label="Payment pages"
-       class="flex flex-wrap items-center justify-between gap-3 px-6 py-3 border-t border-slate-200 text-sm text-slate-500">
+       class="flex flex-wrap items-center justify-between gap-3 px-4 lg:px-6 py-3 border-t border-slate-200 text-sm text-slate-500">
     <span>{{ page.first }}–{{ page.last }} of {{ page.total }}</span>
-    <div class="flex items-center gap-1">
+    <div class="flex flex-wrap items-center gap-1">
       {% if page.page > 1 %}{{ page_link(page.page - 1, "← Previous") }}{% endif %}
       {% for n in page_links %}
       {% if n is none %}<span class="px-1">…</span>

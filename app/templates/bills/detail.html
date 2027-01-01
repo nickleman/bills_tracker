@@ -6,15 +6,15 @@
   <a href="/bills" class="text-sm text-slate-500 hover:text-slate-700 transition">← Back to Bills</a>
 </div>
 
-<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
-  <div class="flex items-start justify-between mb-4">
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-6 mb-6">
+  <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
     <div>
       <h1 class="text-2xl font-bold text-slate-800">{{ bill.name }}</h1>
       {% if bill.archived_at %}
       <span class="inline-block bg-slate-100 text-slate-600 text-xs px-2 py-0.5 rounded-full font-medium mt-1">Archived {{ bill.archived_at | date_fmt }}</span>
       {% endif %}
     </div>
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
       <a href="/bills/{{ bill.id }}/edit"
          class="flex items-center gap-1.5 text-sm bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200 transition">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -105,46 +105,46 @@
 </div>
 
 <div class="bg-white rounded-xl shadow-sm border border-slate-200 mb-6">
-  <h2 class="font-semibold text-slate-700 px-6 py-4">Paid by Year</h2>
+  <h2 class="font-semibold text-slate-700 px-4 lg:px-6 py-4">Paid by Year</h2>
   {% if year_totals %}
   {% set peak = year_totals | map(attribute="total") | max %}
   <table id="year-totals" class="w-full text-sm">
     <thead class="bg-slate-50 text-slate-500 text-xs uppercase">
       <tr>
-        <th scope="col" class="px-6 py-3 text-left">Year</th>
-        <th scope="col" class="px-6 py-3 text-right">Payments</th>
-        <td class="w-1/2"></td>
-        <th scope="col" class="px-6 py-3 text-right">Total paid</th>
+        <th scope="col" class="px-4 lg:px-6 py-3 text-left">Year</th>
+        <th scope="col" class="px-4 lg:px-6 py-3 text-right">Payments</th>
+        <td class="max-sm:hidden w-1/2"></td>
+        <th scope="col" class="px-4 lg:px-6 py-3 text-right">Total paid</th>
       </tr>
     </thead>
     <tbody class="divide-y divide-slate-100">
       {% for y in year_totals %}
       <tr>
-        <th scope="row" class="px-6 py-3 text-left font-medium text-slate-800">{{ y.year }}{% if y.year == current_year %} <span class="text-xs font-normal text-slate-500">so far</span>{% endif %}</th>
-        <td class="px-6 py-3 text-right text-slate-600">{{ y.count }}</td>
-        <td class="px-6 py-3" aria-hidden="true">
+        <th scope="row" class="px-4 lg:px-6 py-3 text-left font-medium text-slate-800">{{ y.year }}{% if y.year == current_year %} <span class="text-xs font-normal text-slate-500">so far</span>{% endif %}</th>
+        <td class="px-4 lg:px-6 py-3 text-right text-slate-600">{{ y.count }}</td>
+        <td class="max-sm:hidden px-4 lg:px-6 py-3" aria-hidden="true">
           <div class="h-2 rounded-full bg-green-700" style="width: {{ (100 * y.total / peak) | round(1) if peak else 0 }}%"></div>
         </td>
-        <td class="px-6 py-3 text-right font-semibold text-slate-800">{{ y.total | currency }}</td>
+        <td class="px-4 lg:px-6 py-3 text-right font-semibold text-slate-800">{{ y.total | currency }}</td>
       </tr>
       {% endfor %}
     </tbody>
     <tfoot class="border-t border-slate-200 font-semibold text-slate-800">
       <tr>
-        <th scope="row" class="px-6 py-3 text-left">All years</th>
-        <td class="px-6 py-3 text-right">{{ year_totals | sum(attribute="count") }}</td>
-        <td></td>
-        <td class="px-6 py-3 text-right">{{ year_totals | sum(attribute="total") | currency }}</td>
+        <th scope="row" class="px-4 lg:px-6 py-3 text-left">All years</th>
+        <td class="px-4 lg:px-6 py-3 text-right">{{ year_totals | sum(attribute="count") }}</td>
+        <td class="max-sm:hidden"></td>
+        <td class="px-4 lg:px-6 py-3 text-right">{{ year_totals | sum(attribute="total") | currency }}</td>
       </tr>
     </tfoot>
   </table>
   {% else %}
-  <p class="px-6 pb-6 text-sm text-slate-500">No payments recorded for this bill yet.</p>
+  <p class="px-4 lg:px-6 pb-6 text-sm text-slate-500">No payments recorded for this bill yet.</p>
   {% endif %}
 </div>
 
 {% if not bill.archived_at %}
-<div class="flex items-center justify-between mb-3">
+<div class="flex items-center justify-between gap-4 mb-3">
   <h2 class="font-semibold text-slate-700">Record a Payment</h2>
   <a href="/payments/new?bill_id={{ bill.id }}"
      class="text-sm bg-green-600 text-white px-3 py-1.5 rounded-lg hover:bg-green-700 transition">

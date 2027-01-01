@@ -20,3 +20,31 @@ document.addEventListener("keydown", (e) => {
     d.querySelector("summary")?.focus();
   });
 });
+
+// Sidebar drawer on phones and tablets. On wider screens CSS keeps the sidebar
+// visible whatever its state.
+(() => {
+  const button = document.getElementById("menu-button");
+  const sidebar = document.getElementById("sidebar");
+  const backdrop = document.getElementById("sidebar-backdrop");
+  if (!button || !sidebar || !backdrop) return;
+
+  const setOpen = (open) => {
+    sidebar.toggleAttribute("data-open", open);
+    backdrop.hidden = !open;
+    button.setAttribute("aria-expanded", String(open));
+    document.body.classList.toggle("max-lg:overflow-hidden", open);
+    if (open) sidebar.querySelector("a")?.focus();
+  };
+  button.addEventListener("click", () => setOpen(true));
+  backdrop.addEventListener("click", () => setOpen(false));
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !sidebar.hasAttribute("data-open")) return;
+    setOpen(false);
+    button.focus();
+  });
+  // Coming back with the browser's Back button can restore an open drawer.
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) setOpen(false);
+  });
+})();

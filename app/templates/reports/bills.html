@@ -5,7 +5,7 @@
 <p class="text-sm text-slate-600 py-8 text-center">No bills yet.</p>
 {% else %}
 <div class="flex flex-wrap gap-6 items-start">
-  <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-3 flex flex-col gap-2.5 flex-[1_1_280px] max-w-[340px]">
+  <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-3 flex flex-col gap-2.5 flex-[1_1_280px] lg:max-w-[340px]">
     <div class="flex justify-between items-baseline px-1 pt-1">
       <h2 class="text-sm font-semibold text-slate-800">Bills</h2>
       <span id="bill-count" class="text-xs text-slate-500">{{ active_count }} active</span>
@@ -42,12 +42,12 @@
         <input type="checkbox" name="archived" value="true" class="accent-green-700" {% if archived %}checked{% endif %}> Include archived bills
       </label>
     </form>
-    <div id="bill-list" class="max-h-[560px] overflow-y-auto flex flex-col gap-0.5 border-y border-slate-100 py-1.5 px-0.5">
+    <div id="bill-list" class="max-h-64 lg:max-h-[560px] overflow-y-auto flex flex-col gap-0.5 border-y border-slate-100 py-1.5 px-0.5">
       {% include "reports/_bill_list.html" %}
     </div>
   </section>
 
-  <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-6 flex flex-col gap-4 flex-[999_1_480px] min-w-0">
+  <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-4 lg:p-6 flex flex-col gap-4 flex-[999_1_480px] min-w-0">
     {% set row = detail.row %}
     <div>
       <h2 class="text-lg font-bold text-slate-800">{{ row.name }}</h2>

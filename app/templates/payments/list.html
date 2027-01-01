@@ -2,13 +2,13 @@
 {% block title %}Payments – Bills Tracker{% endblock %}
 
 {% block content %}
-<div class="mb-6 flex items-center justify-between">
+<div class="mb-6 flex items-center justify-between gap-4">
   <div>
     <h1 class="text-2xl font-bold text-slate-800">Payments</h1>
     <p class="text-sm text-slate-500 mt-1">History of all recorded payments</p>
   </div>
   <a href="/payments/new"
-     class="bg-green-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-green-700 transition">
+     class="shrink-0 bg-green-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-green-700 transition">
     + Record Payment
   </a>
 </div>
@@ -22,7 +22,7 @@
   {% if bill_id %}<input type="hidden" name="bill_id" value="{{ bill_id }}">{% endif %}
 </form>
 
-<div id="payment-table" class="bg-white rounded-xl shadow-sm border border-slate-200">
+<div id="payment-table" class="scroll-mt-20 lg:scroll-mt-0 bg-white rounded-xl shadow-sm border border-slate-200">
   {% include "payments/_table.html" %}
 </div>
 {% endblock %}
