@@ -75,7 +75,7 @@ async def test_old_payment_still_marks_one_time_bill_paid(client: AsyncClient):
 async def test_web_form_old_payment_keeps_due_date(client: AsyncClient):
     bill_id = await _bill(client, "2027-02-10", "quarterly")
     resp = await client.post(
-        "/payments", data={"bill_id": bill_id, "amount_paid": "264.46", "paid_date": "2026-02-03"}
+        "/payments", data={"bill_id": bill_id, "amount_paid": "100.00", "paid_date": "2026-02-03"}
     )
     assert resp.status_code == 303
     bill = (await client.get(f"/api/v1/bills/{bill_id}")).json()

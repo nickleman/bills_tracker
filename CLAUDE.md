@@ -43,11 +43,11 @@ uv run pre-commit run --all-files   # what CI runs
 ```
 CI (`.github/workflows/ci.yml`) runs the same hooks plus pytest against a MongoDB service on Python 3.11 and 3.14.
 
-**Production (Gunicorn + Uvicorn workers):**
+**Production (a single Uvicorn process behind nginx):**
 ```bash
-gunicorn -c gunicorn.conf.py app.main:app
+uvicorn app.main:app --uds /run/bills_tracker/uvicorn.sock --proxy-headers --forwarded-allow-ips='*'
 ```
-Serves via Unix socket at `/run/bills_tracker/gunicorn.sock` (consumed by nginx). See `gunicorn.conf.py` for worker count, timeouts, and log paths.
+Runs under supervisord; nginx proxies to the Unix socket. See `docs/deployment.md`.
 
 **Package management** uses `uv`. To add/remove dependencies, use `uv add` / `uv remove`.
 
@@ -81,3 +81,7 @@ Classic layered FastAPI app with Jinja2 server-side rendering plus a JSON REST A
 ## Testing
 
 Tests in `tests/` use `pytest-asyncio` (auto mode) and `httpx` `AsyncClient`. `conftest.py` sets up a test MongoDB database and tears it down after each test — no mocking of the DB layer.
+
+## Documentation
+
+`README.md` links to `docs/usage.md`, `docs/deployment.md` and `docs/development.md`. Update them in the same change as the behaviour they describe. The repository is public: keep real bills, providers, hostnames and credentials out of docs, tests, commits and pull requests.

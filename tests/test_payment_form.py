@@ -37,8 +37,8 @@ async def _seed() -> dict[str, str]:
                 {"recurring": True, "frequency": "monthly"},
             ),
             ("Gas", "overdue", datetime(2026, 12, 1), {"recurring": True, "frequency": "monthly"}),
-            ("pine rest", "paid", datetime(2026, 5, 4), {}),
-            ("Lincare", "paid", datetime(2026, 5, 14), {}),
+            ("dentist", "paid", datetime(2026, 5, 4), {}),
+            ("Clinic", "paid", datetime(2026, 5, 14), {}),
             ("Old Gym", "paid", datetime(2026, 1, 1), {"archived_at": datetime(2026, 2, 1)}),
         )
     }
@@ -48,18 +48,18 @@ async def test_lists_due_bills_then_paid_bills(client: AsyncClient):
     await _seed()
     assert _groups((await client.get("/payments/new")).text) == {
         "Due": ["Gas ($100.00)", "Water ($100.00)"],
-        "Paid": ["Lincare", "pine rest"],
+        "Paid": ["Clinic", "dentist"],
     }
 
 
 async def test_empty_groups_are_left_out(client: AsyncClient):
-    await make_bill(get_database(), name="Lincare", status="paid")
+    await make_bill(get_database(), name="Clinic", status="paid")
     assert list(_groups((await client.get("/payments/new")).text)) == ["Paid"]
 
 
 async def test_preselects_paid_and_overdue_bills(client: AsyncClient):
     ids = await _seed()
-    for name in ("Lincare", "Gas", "Water"):
+    for name in ("Clinic", "Gas", "Water"):
         page = (await client.get(f"/payments/new?bill_id={ids[name]}")).text
         assert _selected(page) == [ids[name]], name
 
@@ -69,9 +69,9 @@ async def test_paying_a_paid_one_time_bill_again(client: AsyncClient):
     for paid in ("2026-06-01", "2026-09-15"):
         resp = await client.post(
             "/payments",
-            data={"bill_id": ids["Lincare"], "amount_paid": "25.49", "paid_date": paid},
+            data={"bill_id": ids["Clinic"], "amount_paid": "25.49", "paid_date": paid},
         )
         assert resp.status_code == 303
-    bill = (await client.get(f"/api/v1/bills/{ids['Lincare']}")).json()
+    bill = (await client.get(f"/api/v1/bills/{ids['Clinic']}")).json()
     assert bill["status"] == "paid"
-    assert len((await client.get(f"/api/v1/payments?bill_id={ids['Lincare']}")).json()) == 2
+    assert len((await client.get(f"/api/v1/payments?bill_id={ids['Clinic']}")).json()) == 2
