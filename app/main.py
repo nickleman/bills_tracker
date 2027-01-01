@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from importlib.metadata import version
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -21,7 +22,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title=settings.app_name,
     description="Track and manage recurring bills and payments.",
-    version="0.1.0",
+    version=version("bills-tracker"),
     lifespan=lifespan,
 )
 

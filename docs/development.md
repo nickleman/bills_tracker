@@ -169,3 +169,5 @@ When in doubt, do simple filtering, grouping and sorting in Python. The data is 
 The repository is public, so keep real bills, providers, hostnames and passwords out of code, tests, commits and pull requests.
 
 Add Python dependencies with `uv add` (or `uv add --dev`), and commit `uv.lock` with `pyproject.toml`.
+
+To change the version number, run `uv version 1.6.0` with the new number. The app reads it from the installed package, so the sidebar and the API docs show it too.
