@@ -18,3 +18,10 @@ async def test_docs_page_loads(client: AsyncClient) -> None:
 
     assert resp.status_code == 200
     assert "/openapi.json" in resp.text
+
+
+async def test_openapi_schema_lists_only_the_api(client: AsyncClient) -> None:
+    paths = (await client.get("/openapi.json")).json()["paths"]
+
+    assert paths
+    assert [path for path in paths if not path.startswith("/api/v1/")] == []

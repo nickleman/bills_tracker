@@ -22,7 +22,7 @@ def get_today() -> date:
     return date.today()
 
 
-web_router = APIRouter(tags=["reports-web"])
+web_router = APIRouter(tags=["reports-web"], include_in_schema=False)
 
 _ONE_YEAR = 365 * 24 * 60 * 60
 RANGE_LABELS: dict[str, str] = {
