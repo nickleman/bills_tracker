@@ -182,6 +182,70 @@ async def payments_create(
     return RedirectResponse(url="/", status_code=303)
 
 
+async def _plan(
+    db: AsyncDatabase, params: dict[str, str], to: str, replace: bool
+) -> payment_service.BulkPlan:
+    """The bulk change for everything the list would show, on every page."""
+    payments = payment_service.sort_and_filter(
+        await payment_service.get_all_payments(
+            db, bill_id=params.get("bill_id"), account=params.get("account")
+        ),
+        q=params.get("q"),
+    )
+    try:
+        return await payment_service.plan_bulk_account(db, payments, to, replace)
+    except AccountError as err:
+        raise account_http_error(err) from None
+
+
+def _confirm_page(
+    request: Request,
+    plan: payment_service.BulkPlan,
+    params: dict[str, str],
+    to: str,
+    replace: bool,
+    stale: bool = False,
+) -> Response:
+    response = templates.TemplateResponse(
+        request,
+        "payments/set_account.html",
+        {"plan": plan, "params": params, "to": to, "replace": replace, "stale": stale},
+        status_code=409 if stale else 200,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@web_router.get("/payments/set-account", response_class=HTMLResponse)
+async def set_account_confirm(
+    request: Request,
+    to: str = "",
+    replace: bool = False,
+    params: dict[str, str] = Depends(_view_params),
+    db: AsyncDatabase = Depends(get_database),
+):
+    return _confirm_page(request, await _plan(db, params, to, replace), params, to, replace)
+
+
+@web_router.post("/payments/set-account")
+async def set_account_apply(
+    request: Request,
+    to: str = Form(""),
+    replace: bool = Form(False),
+    fingerprint: str = Form(""),
+    bill_id: str | None = Form(None),
+    account: str | None = Form(None),
+    q: str | None = Form(None),
+    db: AsyncDatabase = Depends(get_database),
+):
+    params = {k: v for k, v in (("bill_id", bill_id), ("account", account), ("q", q)) if v}
+    plan = await _plan(db, params, to, replace)
+    if plan.fingerprint != fingerprint:
+        return _confirm_page(request, plan, params, to, replace, stale=True)
+    await payment_service.apply_bulk_account(db, plan)
+    return RedirectResponse(url="/payments" + query_with(params), status_code=303)
+
+
 @web_router.post("/payments/{payment_id}/delete")
 async def payments_delete(
     payment_id: str,

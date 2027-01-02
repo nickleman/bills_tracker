@@ -1,4 +1,5 @@
-from collections import defaultdict
+import hashlib
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -6,9 +7,16 @@ from typing import Any
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
+from app.models.account import Account
 from app.models.bill import BillFrequency, SortDir
 from app.models.payment import Payment, PaymentCreate, PaymentSortKey
-from app.services.account_service import get_account, list_accounts, require_usable
+from app.services.account_service import (
+    AccountError,
+    check_use,
+    get_account,
+    list_accounts,
+    require_usable,
+)
 
 PAGE_SIZE = 50
 NO_ACCOUNT = "none"
@@ -186,3 +194,47 @@ async def delete_payment(db: AsyncDatabase, payment_id: str) -> bool:
         return False
     result = await db.payments.delete_one({"_id": ObjectId(payment_id)})
     return result.deleted_count > 0
+
+
+@dataclass(frozen=True)
+class BulkPlan:
+    """What setting one account on many payments would do."""
+
+    account: Account | None
+    change: list[Payment]
+    skipped: Counter[str]
+    fingerprint: str
+
+
+async def plan_bulk_account(
+    db: AsyncDatabase, payments: list[Payment], to: str, replace: bool = False
+) -> BulkPlan:
+    """Work out which payments would be set to account `to`, and why others are skipped.
+
+    `to` can be NO_ACCOUNT, which clears them. Raises AccountError if there is no
+    such account. The fingerprint identifies exactly these changes.
+    """
+    account = None if to == NO_ACCOUNT else await get_account(db, to)
+    if account is None and to != NO_ACCOUNT:
+        raise AccountError("not_found")
+    target = account.id if account else None
+    change: list[Payment] = []
+    skipped: Counter[str] = Counter()
+    for p in payments:
+        if p.account_id == target:
+            skipped["same"] += 1
+        elif p.account_id and account and not replace:
+            skipped["has_account"] += 1
+        elif code := check_use(account, p.payment_method, p.bill_id):
+            skipped["own_bill" if code == "own_bill" else "method"] += 1
+        else:
+            change.append(p)
+    parts = [to, *sorted(f"{p.id}:{p.account_id}" for p in change)]
+    return BulkPlan(account, change, skipped, hashlib.sha256("|".join(parts).encode()).hexdigest())
+
+
+async def apply_bulk_account(db: AsyncDatabase, plan: BulkPlan) -> None:
+    await db.payments.update_many(
+        {"_id": {"$in": [ObjectId(p.id) for p in plan.change]}},
+        {"$set": {"account_id": plan.account.id if plan.account else None}},
+    )

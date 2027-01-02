@@ -81,6 +81,28 @@
     </div>
   </nav>
   {% endif %}
+  {% if accounts %}
+  <details class="border-t border-slate-200 text-sm">
+    <summary class="px-4 lg:px-6 py-3 cursor-pointer text-slate-600 hover:text-green-700 transition">Set account for {{ "this payment" if page.total == 1 else "all " ~ page.total ~ " results" }}</summary>
+    <form method="get" action="/payments/set-account" class="flex flex-wrap items-center gap-3 px-4 lg:px-6 pb-4">
+      {% for key in ("bill_id", "account", "q") if params[key] %}
+      <input type="hidden" name="{{ key }}" value="{{ params[key] }}">
+      {% endfor %}
+      <select name="to" required aria-label="Account to set" class="px-3 py-2 rounded-lg border border-slate-200 bg-white">
+        <option value="">— Choose an account —</option>
+        {% for a in accounts %}
+        <option value="{{ a.id }}">{{ a.name }}{% if a.archived_at %} (archived){% endif %}</option>
+        {% endfor %}
+        <option value="none">No account (clear it)</option>
+      </select>
+      <label class="flex items-center gap-2 text-slate-600">
+        <input type="checkbox" name="replace" class="w-4 h-4 rounded border-slate-300 accent-green-700">
+        Replace existing accounts
+      </label>
+      <button type="submit" class="px-4 py-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition">Review changes</button>
+    </form>
+  </details>
+  {% endif %}
   {% elif account %}
   <p class="px-6 py-12 text-center text-slate-400 text-sm">
     No payments match this search and account.
