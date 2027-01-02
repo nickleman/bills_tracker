@@ -52,7 +52,7 @@
     <div>
       <h2 class="text-lg font-bold text-slate-800">{{ row.name }}</h2>
       <p class="mt-0.5 text-[13px] text-slate-600">
-        {{- [row.category_label, detail.frequency, ("autopay" ~ (" (" ~ detail.autopay_method ~ ")" if detail.autopay_method else "")) if detail.autopay else none] | select | join(" · ") -}}
+        {{- [row.category_label, detail.frequency, ("autopay" ~ (" (" ~ detail.autopay_method ~ ")" if detail.autopay_method else "")) if detail.autopay else ("usually " ~ detail.autopay_method if detail.autopay_method else none)] | select | join(" · ") -}}
       </p>
     </div>
     <div class="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-3">

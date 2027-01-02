@@ -143,7 +143,7 @@ async def _count_conflicts(db: AsyncDatabase, account: Account) -> int:
     """Bills and payments already using the account that it wouldn't fit."""
     count = 0
     async for bill in db.bills.find({"account_id": account.id}):
-        method = bill.get("autopay_method") if bill.get("autopay") else None
+        method = bill.get("autopay_method")
         count += bool(
             check_use(account, PaymentMethod(method) if method else None, str(bill["_id"]))
         )

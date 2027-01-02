@@ -22,9 +22,9 @@ Below them are the upcoming bills due within the next 7 days, with what you paid
 
 Choose **Add Bill**, then fill in the name, amount, due date and category. For a bill that repeats, tick **Recurring bill** and pick how often: weekly, monthly, quarterly, biannual (twice a year), yearly or biennial (every two years).
 
-**Autopay** is a note to yourself about how a recurring bill gets paid. The app doesn't pay anything or record the payment for you.
+**Autopay** is a note to yourself that a recurring bill is paid automatically. The app doesn't pay anything or record the payment for you.
 
-**Usually paid from** is the [account](#accounts) the bill is normally paid from. It fills in the payment form for you, and lists the bill on that account's page.
+**Usually paid from** is the [account](#accounts) the bill is normally paid from, and **Usual payment method** is how. Both are optional, and both fill in the payment form for you. The account's page lists the bill too, and projections in reports use the method to tell which bills will go on a credit card.
 
 ### Status
 
@@ -66,7 +66,7 @@ Choose **Record Payment** on the Payments page or on a bill's page, or **Pay** o
 
 **Credit Card** and **Debit Card** are separate payment methods. Choose the right one, because [reports](#reports) treat credit card payments differently.
 
-**Paid from** is optional. Choosing a bill fills in its usual account and autopay method, and you can change both.
+**Paid from** is optional. Choosing a bill fills in its usual account and payment method, and you can change both.
 
 What happens to the bill depends on its type:
 
@@ -123,14 +123,16 @@ A card can't pay its own bill. The Credit Card payment method needs a credit car
 Open an account to see what depends on it:
 
 - **Update these if it changes** lists the active bills usually paid from it, autopay first.
-- **Paid from here before** lists active bills that were paid from it at some point but usually aren't. **Set as usual account** corrects the bill.
+- **Paid from here before** lists active bills that were paid from it at some point but usually aren't. **Set as usual** makes this the bill's usual account, and the payment method shown in the row its usual method.
 - **Out per month** is everything paid from the account, including credit card bills, with a projection for the next three months.
 
 If a card only gets a new number or expiry date, keep the same account. If you close an account, move its bills to another one and archive it. Archiving hides it from the forms and keeps its history. You can delete an account only if no bill or payment uses it.
 
 ### Filling in old payments
 
-On the Payments page, search or filter for the payments you want, then open **Set account for all results** below the list. You'll see exactly what will change before anything is saved. Payments that already have an account are skipped unless you tick **Replace existing accounts**, and so are payments whose method doesn't go with the account. Choosing **No account** clears the account from every result, without that tick.
+On the Payments page, search or filter for the payments you want, then open **Set account for all results** below the list. To change only some of them, tick their checkboxes first, and it becomes **Set account for 3 selected**. Ticks are kept while you sort or change page, and cleared when you change the search or filter.
+
+You'll see exactly what will change before anything is saved. Payments that already have an account are skipped unless you tick **Replace existing accounts**, and so are payments whose method doesn't go with the account. Choosing **No account** clears the account from all those payments, without that tick.
 
 ## Reports
 

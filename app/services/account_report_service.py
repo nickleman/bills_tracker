@@ -9,6 +9,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.models.account import Account
 from app.models.bill import Bill
+from app.models.payment import PaymentMethod
 from app.services.account_service import list_accounts
 from app.services.bill_service import ACTIVE
 from app.services.category_service import category_names
@@ -34,6 +35,7 @@ class PaidBefore:
     bill: Bill
     amount: float
     day: date
+    method: PaymentMethod
     usual_account: str | None
 
 
@@ -67,7 +69,9 @@ async def get_account_report(db: AsyncDatabase, account: Account, today: date) -
         bill = bills.get(bill_id)
         if bill and bill.account_id != account.id and bill_id not in before:
             usual = names.get(bill.account_id) if bill.account_id else None
-            before[bill_id] = PaidBefore(bill, p["amount_paid"], day, usual)
+            before[bill_id] = PaidBefore(
+                bill, p["amount_paid"], day, PaymentMethod(p["payment_method"]), usual
+            )
 
     projected: dict[date, float] = defaultdict(float)
     for e in await projected_payments(db, await category_names(db), today):

@@ -344,7 +344,7 @@ async def projected_payments(
     db: AsyncDatabase, known: Mapping[str, Any], today: date
 ) -> list[ProjectedPayment]:
     """Expected payments up to the horizon, each with the method it will likely use:
-    the autopay method, else the one last used."""
+    the bill's usual method, else the one last used."""
     out: list[ProjectedPayment] = []
     horizon = horizon_end(today)
     amounts: dict[str, list[float]] = defaultdict(list)
@@ -361,7 +361,7 @@ async def projected_payments(
         )
         avg = average_of_last(amounts.get(str(bill.id), []))
         amount = avg if avg is not None else bill.amount
-        method = (bill.autopay and bill.autopay_method) or last_method.get(str(bill.id))
+        method = bill.autopay_method or last_method.get(str(bill.id))
         out.extend(
             ProjectedPayment(str(bill.id), occ, _rk(bill.category, known), amount, method)
             for occ in project_occurrences(bill.due_date.date(), delta, today, horizon)

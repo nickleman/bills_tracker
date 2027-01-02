@@ -83,6 +83,8 @@ async def test_form_carries_each_bills_defaults(client):
         db, name="Water", account_id=checking.id, autopay=True, autopay_method="paypal_venmo"
     )
     gas = await make_bill(db, name="Gas", account_id=old.id, autopay_method="check")
+    cash = await make_bill(db, name="Cleaner", autopay_method="cash")
+    await make_bill(db, name="Plain")
     for account in await account_service.list_accounts(db):
         if "ld bank" in account.name:
             await account_service.set_archived(db, account.id, True)
@@ -91,7 +93,8 @@ async def test_form_carries_each_bills_defaults(client):
     assert found
     assert json.loads(found.group(1)) == {
         water: {"account": checking.id, "method": "paypal_venmo"},
-        gas: {"account": old.id, "method": ""},
+        gas: {"account": old.id, "method": "check"},
+        cash: {"account": "", "method": "cash"},
     }
     assert "payment-form.js" in page
     assert "Old bank (archived)" in page and "Unused old bank" not in page

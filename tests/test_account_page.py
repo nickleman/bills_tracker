@@ -171,6 +171,25 @@ async def test_set_as_usual_account(client):
     assert saved and saved["account_id"] == checking.id
 
 
+async def test_set_as_usual_sets_the_method_shown(client, fixed_today):  # noqa: F811
+    checking, savings, db = await add(), await add("Savings"), get_database()
+    gas = await make_bill(db, name="Gas", account_id=savings.id, autopay_method="cash")
+    await pay(gas, checking, datetime(2026, 5, 1), 30, "check")
+    await pay(gas, checking, datetime(2026, 4, 1), 30, "debit_card")
+    await pay(gas, savings, datetime(2026, 6, 1), 31, "bank_transfer")
+    page = htmllib.unescape((await client.get(f"/accounts/{checking.id}")).text)
+    section = page[page.index("Paid from here before") :]
+    section = section[: section.index("</section>")]
+    assert "Usually paid from Savings · Cash" in section and "Check" in section
+    found = re.search(r'name="method" value="(\w+)"', section)
+    assert found and found.group(1) == "check"
+    await client.post(f"/accounts/{checking.id}/bills/{gas}", data={"method": "check"})
+    saved = await db.bills.find_one({"name": "Gas"})
+    assert saved and (saved["account_id"], saved["autopay_method"]) == (checking.id, "check")
+    page = htmllib.unescape((await client.get(f"/accounts/{checking.id}")).text)
+    assert re.search(r"<span[^>]*>Check</span>", page)  # listed without autopay
+
+
 async def test_set_as_usual_explains_a_refusal(client):
     checking, db = await add(), get_database()
     bill = await make_bill(db, name="Gas", autopay=True, autopay_method="card")

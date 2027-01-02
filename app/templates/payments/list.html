@@ -38,6 +38,7 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="/static/js/payment-select.js?v={{ request.app.version }}"></script>
 <script>
   window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 </script>

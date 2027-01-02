@@ -10,6 +10,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.database import get_database
 from app.models.account import Account, AccountCreate, AccountType, AccountUpdate
 from app.models.bill import BillUpdate
+from app.models.payment import PaymentMethod
 from app.routes.reports import get_today
 from app.services import account_service, bill_service
 from app.services.account_report_service import get_account_report
@@ -162,13 +163,19 @@ async def accounts_detail(
 
 @web_router.post("/accounts/{account_id}/bills/{bill_id}")
 async def accounts_set_usual(
-    account_id: str, bill_id: str, db: AsyncDatabase = Depends(get_database)
+    account_id: str,
+    bill_id: str,
+    method: PaymentMethod | None = Form(None),
+    db: AsyncDatabase = Depends(get_database),
 ):
-    """Make this the bill's usual account."""
+    """Make this the bill's usual account, and `method` its usual payment method."""
     account = await _require_account(db, account_id)
     url = f"/accounts/{account_id}"
     try:
-        bill = await bill_service.update_bill(db, bill_id, BillUpdate(account_id=account.id))
+        data = BillUpdate(account_id=account.id)
+        if method:
+            data.autopay_method = method
+        bill = await bill_service.update_bill(db, bill_id, data)
     except AccountError as err:
         return RedirectResponse(url=f"{url}?error={err.code}", status_code=303)
     if bill is None:

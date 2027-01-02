@@ -162,13 +162,46 @@ async def test_api_checks_the_bill_as_it_will_be(client):
     assert r.status_code == 404
 
 
-async def test_autopay_off_ignores_its_old_method(client):
+async def test_turning_autopay_off_keeps_the_method(client):
     visa, checking = await add("Visa", "credit_card"), await add()
     bill = await make_bill(
-        get_database(), name="A", autopay=True, autopay_method="card", account_id=visa.id
+        get_database(), name="Water", autopay=True, autopay_method="card", account_id=visa.id
     )
-    r = await client.put(f"{API}/{bill}", json={"autopay": False, "account_id": checking.id})
-    assert r.status_code == 200
+    assert (await client.put(f"{API}/{bill}", json={"autopay": False})).status_code == 200
+    assert (await stored())["autopay_method"] == "card"
+    r = await client.put(f"{API}/{bill}", json={"account_id": checking.id})
+    assert r.status_code == 422  # the method counts without autopay too
+
+
+async def test_form_saves_a_method_without_autopay(client):
+    await client.post("/bills", data={**FORM, "autopay_method": "check"})
+    bill = await stored()
+    assert (bill["autopay"], bill["autopay_method"]) == (False, "check")
+    page = htmllib.unescape((await client.get(f"/bills/{bill['_id']}")).text)
+    assert re.search(r"Usual payment method</p>\s*<p[^>]*>\s*Check\s*<", page)
+    edit = f"/bills/{bill['_id']}/edit"
+    assert re.search(r'value="check"\s+selected', (await client.get(edit)).text)
+    await client.post(edit, data=FORM)  # a form without the field
+    assert (await stored())["autopay_method"] == "check"
+    await client.post(edit, data={**FORM, "autopay_method": "debit_card"})
+    assert (await stored())["autopay_method"] == "debit_card"
+    await client.post(edit, data={**FORM, "autopay_method": ""})
+    assert (await stored())["autopay_method"] is None
+
+
+async def test_new_bill_checks_its_method_without_autopay(client):
+    checking = await add()
+    r = await client.post(
+        "/bills", data={**FORM, "autopay_method": "card", "account_id": checking.id}
+    )
+    assert r.status_code == 422 and await get_database().bills.count_documents({}) == 0
+
+
+async def test_error_on_a_form_without_the_method_keeps_it_selected(client):
+    checking = await add()
+    bill = await make_bill(get_database(), name="Water", autopay_method="card")
+    r = await client.post(f"/bills/{bill}/edit", data={**FORM, "account_id": checking.id})
+    assert r.status_code == 422 and re.search(r'value="card"\s+selected', r.text)
 
 
 async def test_deleting_a_bill_unlinks_its_card(client):

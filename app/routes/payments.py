@@ -62,6 +62,7 @@ async def _table_context(db: AsyncDatabase, params: dict[str, str]) -> dict:
         "params": params,
         "q": params.get("q", ""),
         "bill_id": params.get("bill_id"),
+        "filters": {k: v for k, v in params.items() if k in ("bill_id", "account", "q")},
         "account": params.get("account", ""),
         "accounts": await account_service.list_accounts(db),
         "sort": sort.value,
@@ -128,10 +129,10 @@ async def _form_page(
             "bill_defaults": {
                 b.id: {
                     "account": b.account_id or "",
-                    "method": (b.autopay and b.autopay_method) or "",
+                    "method": b.autopay_method or "",
                 }
                 for b in bills
-                if b.account_id or b.autopay
+                if b.account_id or b.autopay_method
             },
             "typed": typed,
             "error_message": error,
@@ -182,20 +183,51 @@ async def payments_create(
     return RedirectResponse(url="/", status_code=303)
 
 
+def _posted_params(
+    bill_id: str | None = Form(None),
+    account: str | None = Form(None),
+    q: str | None = Form(None),
+    sort: PaymentSortKey = Form(PaymentSortKey.date),
+    dir: SortDir = Form(SortDir.desc),
+    page: int = Form(1, ge=1),
+) -> dict[str, str]:
+    return _view_params(bill_id, account, q, sort, dir, page)
+
+
+async def _posted_ids(request: Request) -> str | None:
+    """The selected payments, or None for a form without a selection. Read from
+    the form itself: FastAPI can't tell an empty selection from none."""
+    ids = (await request.form()).get("ids")
+    return ids if isinstance(ids, str) else None
+
+
+def _split(ids: str) -> set[str]:
+    return {i for i in ids.split(",") if i}
+
+
 async def _plan(
-    db: AsyncDatabase, params: dict[str, str], to: str, replace: bool
+    db: AsyncDatabase, params: dict[str, str], to: str, replace: bool, ids: str | None = None
 ) -> payment_service.BulkPlan:
-    """The bulk change for everything the list would show, on every page."""
-    payments = payment_service.sort_and_filter(
-        await payment_service.get_all_payments(
-            db, bill_id=params.get("bill_id"), account=params.get("account")
-        ),
-        q=params.get("q"),
-    )
+    """The bulk change for the selected payments, wherever they are now, or for
+    everything the list would show, on every page."""
+    gone = 0
+    if ids is None:
+        payments = payment_service.sort_and_filter(
+            await payment_service.get_all_payments(
+                db, bill_id=params.get("bill_id"), account=params.get("account")
+            ),
+            q=params.get("q"),
+        )
+    else:
+        selected = _split(ids)
+        payments = [p for p in await payment_service.get_all_payments(db) if p.id in selected]
+        gone = len(selected) - len(payments)
     try:
-        return await payment_service.plan_bulk_account(db, payments, to, replace)
+        plan = await payment_service.plan_bulk_account(db, payments, to, replace)
     except AccountError as err:
         raise account_http_error(err) from None
+    plan.skipped["gone"] = gone
+    return plan
 
 
 def _confirm_page(
@@ -204,12 +236,21 @@ def _confirm_page(
     params: dict[str, str],
     to: str,
     replace: bool,
+    ids: str | None = None,
     stale: bool = False,
 ) -> Response:
     response = templates.TemplateResponse(
         request,
         "payments/set_account.html",
-        {"plan": plan, "params": params, "to": to, "replace": replace, "stale": stale},
+        {
+            "plan": plan,
+            "params": params,
+            "to": to,
+            "replace": replace,
+            "ids": ids,
+            "selected": len(_split(ids or "")),
+            "stale": stale,
+        },
         status_code=409 if stale else 200,
     )
     response.headers["Cache-Control"] = "no-store"
@@ -227,21 +268,34 @@ async def set_account_confirm(
     return _confirm_page(request, await _plan(db, params, to, replace), params, to, replace)
 
 
+@web_router.post("/payments/set-account/review", response_class=HTMLResponse)
+async def set_account_review(
+    request: Request,
+    to: str = Form(""),
+    replace: bool = Form(False),
+    params: dict[str, str] = Depends(_posted_params),
+    ids: str | None = Depends(_posted_ids),
+    db: AsyncDatabase = Depends(get_database),
+):
+    """Confirm a selection. Posted, as hundreds of ids don't fit in an address."""
+    ids = ids or ""
+    plan = await _plan(db, params, to, replace, ids)
+    return _confirm_page(request, plan, params, to, replace, ids)
+
+
 @web_router.post("/payments/set-account")
 async def set_account_apply(
     request: Request,
     to: str = Form(""),
     replace: bool = Form(False),
     fingerprint: str = Form(""),
-    bill_id: str | None = Form(None),
-    account: str | None = Form(None),
-    q: str | None = Form(None),
+    params: dict[str, str] = Depends(_posted_params),
+    ids: str | None = Depends(_posted_ids),
     db: AsyncDatabase = Depends(get_database),
 ):
-    params = {k: v for k, v in (("bill_id", bill_id), ("account", account), ("q", q)) if v}
-    plan = await _plan(db, params, to, replace)
+    plan = await _plan(db, params, to, replace, ids)
     if plan.fingerprint != fingerprint:
-        return _confirm_page(request, plan, params, to, replace, stale=True)
+        return _confirm_page(request, plan, params, to, replace, ids, stale=True)
     await payment_service.apply_bulk_account(db, plan)
     return RedirectResponse(url="/payments" + query_with(params), status_code=303)
 

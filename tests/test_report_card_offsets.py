@@ -192,6 +192,8 @@ async def test_projection_autopay(client):
         ("check", {}, 300),
         ("card", {"autopay": True, "autopay_method": "bank_transfer"}, 300),
         ("card", {"autopay": True}, 280),
+        ("check", {"autopay_method": "card"}, 280),
+        ("card", {"autopay_method": "check"}, 300),
     ],
 )
 async def test_projection_method(client, last_method, autopay, expected):
