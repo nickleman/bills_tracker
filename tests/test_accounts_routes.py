@@ -159,3 +159,13 @@ async def test_names_are_escaped(client):
     await create(client, "'); alert(1); ('<b>")
     page = (await client.get("/accounts")).text
     assert "<b>" not in page and "confirm('" not in page
+
+
+async def test_edit_explains_a_type_change_that_breaks_bills(client):
+    account = await create(client, "Visa", "credit_card")
+    await make_bill(
+        get_database(), name="A", autopay=True, autopay_method="card", account_id=account["id"]
+    )
+    form = {"name": "Visa", "type": "bank", "notes": "", "card_bill_id": ""}
+    r = await client.post(f"/accounts/{account['id']}/edit", data=form)
+    assert r.status_code == 422 and "1 of this account's bills" in htmllib.unescape(r.text)
