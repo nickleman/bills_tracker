@@ -15,6 +15,7 @@ from app.models.bill import (
     SortDir,
 )
 from app.models.category import OTHER_KEY, CategoryNames
+from app.services.account_service import require_usable
 
 # Matches bills where archived_at is null or missing (legacy documents)
 ACTIVE: dict = {"archived_at": None}
@@ -126,6 +127,8 @@ async def get_bill(db: AsyncDatabase, bill_id: str) -> Bill | None:
 
 
 async def create_bill(db: AsyncDatabase, data: BillCreate) -> Bill:
+    """Raises AccountError when the bill can't be paid from its account."""
+    await require_usable(db, data.account_id, data.autopay_method if data.autopay else None, None)
     now = datetime.now(UTC)
     doc = data.model_dump()
     doc["created_at"] = now
@@ -136,13 +139,20 @@ async def create_bill(db: AsyncDatabase, data: BillCreate) -> Bill:
 
 
 async def update_bill(db: AsyncDatabase, bill_id: str, data: BillUpdate) -> Bill | None:
-    if not ObjectId.is_valid(bill_id):
+    """Raises AccountError when the bill, as changed, can't be paid from its account."""
+    current = await get_bill(db, bill_id)
+    if current is None:
         return None
     updates = {k: v for k, v in data.model_dump().items() if v is not None}
+    if "account_id" in data.model_fields_set:
+        updates["account_id"] = data.account_id
     if data.autopay is False:
         updates["autopay_method"] = None
     if not updates:
-        return await get_bill(db, bill_id)
+        return current
+    changed = current.model_copy(update=updates)
+    method = changed.autopay_method if changed.autopay else None
+    await require_usable(db, changed.account_id, method, bill_id)
     updates["updated_at"] = datetime.now(UTC)
     await db.bills.update_one({"_id": ObjectId(bill_id)}, {"$set": updates})
     return await get_bill(db, bill_id)
@@ -182,6 +192,7 @@ async def delete_bill(db: AsyncDatabase, bill_id: str) -> DeleteResult:
     if await bill_has_payments(db, bill_id):
         return DeleteResult.has_payments
     result = await db.bills.delete_one({"_id": ObjectId(bill_id)})
+    await db.accounts.update_many({"card_bill_id": bill_id}, {"$set": {"card_bill_id": None}})
     return DeleteResult.deleted if result.deleted_count else DeleteResult.not_found
 
 

@@ -88,6 +88,11 @@ async def list_accounts(db: AsyncDatabase, archived: bool | None = None) -> list
     return sorted(accounts, key=lambda a: a.name.casefold())
 
 
+async def choices(db: AsyncDatabase, selected: str | None = None) -> list[Account]:
+    """Accounts to offer in a form: the active ones, plus the one already chosen."""
+    return [a for a in await list_accounts(db) if a.archived_at is None or a.id == selected]
+
+
 async def get_account(db: AsyncDatabase, account_id: str) -> Account | None:
     if not ObjectId.is_valid(account_id):
         return None

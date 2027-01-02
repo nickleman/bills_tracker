@@ -1,12 +1,14 @@
 from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from pydantic import ValidationError
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.database import get_database
+from app.models.base import PyObjectId
 from app.models.bill import (
+    BillBase,
     BillCreate,
     BillFrequency,
     BillSortKey,
@@ -16,7 +18,9 @@ from app.models.bill import (
 )
 from app.models.category import OTHER_KEY
 from app.models.payment import PaymentMethod
-from app.services import bill_service, category_service, payment_service
+from app.routes.accounts import account_http_error
+from app.services import account_service, bill_service, category_service, payment_service
+from app.services.account_service import AccountError
 from app.views import templates
 
 # ---------------------------------------------------------------------------
@@ -61,6 +65,36 @@ async def _require_category(db: AsyncDatabase, key: str) -> None:
         raise HTTPException(status_code=422, detail="Unknown category")
 
 
+async def _form_page(
+    request: Request,
+    db: AsyncDatabase,
+    bill: BillBase | None,
+    bill_id: str | None = None,
+    error: str | None = None,
+    category_original: str | None = None,
+) -> Response:
+    """The add form, or the edit form when there is a bill_id."""
+    return templates.TemplateResponse(
+        request,
+        "bills/form.html",
+        {
+            "bill": bill,
+            "categories": await category_service.list_categories(db),
+            "cat_names": await category_service.category_names(db),
+            "accounts": await account_service.choices(db, bill.account_id if bill else None),
+            "statuses": BillStatus,
+            "frequencies": BillFrequency,
+            "methods": PaymentMethod,
+            "action": f"/bills/{bill_id}/edit" if bill_id else "/bills",
+            "title": "Edit Bill" if bill_id else "Add Bill",
+            "submit_label": "Save Changes" if bill_id else "Add Bill",
+            "error_message": error,
+            "category_original": category_original,
+        },
+        status_code=422 if error else 200,
+    )
+
+
 @web_router.get("/bills", response_class=HTMLResponse)
 async def bills_list(
     request: Request,
@@ -92,25 +126,12 @@ async def bills_table(
 
 @web_router.get("/bills/new", response_class=HTMLResponse)
 async def bills_new(request: Request, db: AsyncDatabase = Depends(get_database)):
-    return templates.TemplateResponse(
-        request,
-        "bills/form.html",
-        {
-            "bill": None,
-            "categories": await category_service.list_categories(db),
-            "cat_names": await category_service.category_names(db),
-            "statuses": BillStatus,
-            "frequencies": BillFrequency,
-            "methods": PaymentMethod,
-            "action": "/bills",
-            "title": "Add Bill",
-            "submit_label": "Add Bill",
-        },
-    )
+    return await _form_page(request, db, None)
 
 
 @web_router.post("/bills", response_class=HTMLResponse)
 async def bills_create(
+    request: Request,
     name: str = Form(...),
     amount: float = Form(...),
     due_date: str = Form(...),
@@ -120,6 +141,7 @@ async def bills_create(
     frequency: str | None = Form(None),
     autopay: str = Form("off"),
     autopay_method: str | None = Form(None),
+    account_id: str | None = Form(None),
     notes: str | None = Form(None),
     db: AsyncDatabase = Depends(get_database),
 ):
@@ -154,7 +176,11 @@ async def bills_create(
         detail = exc.errors(include_url=False, include_context=False)
         raise HTTPException(status_code=422, detail=detail) from None
     await _require_category(db, category)
-    await bill_service.create_bill(db, bill_data)
+    bill_data.account_id = PyObjectId(account_id) if account_id else None
+    try:
+        await bill_service.create_bill(db, bill_data)
+    except AccountError as err:
+        return await _form_page(request, db, bill_data, error=err.message)
     return RedirectResponse(url="/bills", status_code=303)
 
 
@@ -173,6 +199,9 @@ async def bills_detail(
         "bills/detail.html",
         {
             "bill": bill,
+            "account": (
+                await account_service.get_account(db, bill.account_id) if bill.account_id else None
+            ),
             "year_totals": year_totals,
             "current_year": date.today().year,
             "cat_names": await category_service.category_names(db),
@@ -189,25 +218,12 @@ async def bills_edit_form(
     bill = await bill_service.get_bill(db, bill_id)
     if not bill:
         raise HTTPException(status_code=404, detail="Bill not found")
-    return templates.TemplateResponse(
-        request,
-        "bills/form.html",
-        {
-            "bill": bill,
-            "categories": await category_service.list_categories(db),
-            "cat_names": await category_service.category_names(db),
-            "statuses": BillStatus,
-            "frequencies": BillFrequency,
-            "methods": PaymentMethod,
-            "action": f"/bills/{bill_id}/edit",
-            "title": "Edit Bill",
-            "submit_label": "Save Changes",
-        },
-    )
+    return await _form_page(request, db, bill, bill_id)
 
 
 @web_router.post("/bills/{bill_id}/edit")
 async def bills_update(
+    request: Request,
     bill_id: str,
     name: str = Form(...),
     amount: float = Form(...),
@@ -219,6 +235,7 @@ async def bills_update(
     frequency: str | None = Form(None),
     autopay: str = Form("off"),
     autopay_method: str | None = Form(None),
+    account_id: str | None = Form(None),
     notes: str | None = Form(None),
     db: AsyncDatabase = Depends(get_database),
 ):
@@ -247,14 +264,24 @@ async def bills_update(
         autopay_method=ap_method,
         notes=notes or None,
     )
-    if not await bill_service.get_bill(db, bill_id):
+    bill = await bill_service.get_bill(db, bill_id)
+    if not bill:
         raise HTTPException(status_code=404, detail="Bill not found")
+    # FastAPI reads an empty field as missing; only a form without it keeps the account.
+    if "account_id" in await request.form():
+        update_data.account_id = PyObjectId(account_id) if account_id else None
     # An untouched dropdown means "keep the bill's category": the one it was
     # rendered with may since have been merged into another and no longer exist.
     if category != category_original:
         await _require_category(db, category)
         update_data.category = category
-    await bill_service.update_bill(db, bill_id, update_data)
+    try:
+        await bill_service.update_bill(db, bill_id, update_data)
+    except AccountError as err:
+        typed = update_data.model_dump(exclude={"category"}) | {"category": category}
+        return await _form_page(
+            request, db, bill.model_copy(update=typed), bill_id, err.message, category_original
+        )
     return RedirectResponse(url=f"/bills/{bill_id}", status_code=303)
 
 
@@ -313,7 +340,10 @@ async def api_list_bills(
 @api_router.post("", status_code=201)
 async def api_create_bill(data: BillCreate, db: AsyncDatabase = Depends(get_database)):
     await _require_category(db, data.category)
-    bill = await bill_service.create_bill(db, data)
+    try:
+        bill = await bill_service.create_bill(db, data)
+    except AccountError as err:
+        raise account_http_error(err) from None
     return bill.model_dump(by_alias=False)
 
 
@@ -333,7 +363,10 @@ async def api_update_bill(
 ):
     if data.category is not None:
         await _require_category(db, data.category)
-    bill = await bill_service.update_bill(db, bill_id, data)
+    try:
+        bill = await bill_service.update_bill(db, bill_id, data)
+    except AccountError as err:
+        raise account_http_error(err) from None
     if not bill:
         raise HTTPException(status_code=404, detail="Bill not found")
     return bill.model_dump(by_alias=False)

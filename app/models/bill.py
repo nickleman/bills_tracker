@@ -63,6 +63,7 @@ class BillBase(BaseModel):
     autopay_method: PaymentMethod | None = Field(
         None, description="Payment method used for autopay"
     )
+    account_id: PyObjectId | None = Field(None, description="Account this is usually paid from")
     notes: str | None = Field(None, max_length=500, description="Optional notes")
 
     @field_validator("frequency")
@@ -87,6 +88,7 @@ class BillUpdate(BaseModel):
     frequency: BillFrequency | None = None
     autopay: bool | None = None
     autopay_method: PaymentMethod | None = None
+    account_id: PyObjectId | None = None  # null clears it; leave it out to keep it
     notes: str | None = Field(None, max_length=500)
 
 

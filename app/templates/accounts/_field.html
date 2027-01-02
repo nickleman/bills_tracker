@@ -1,0 +1,15 @@
+{# Account dropdown. Expects: accounts, field_label, selected_account (id or None). #}
+<div>
+  {% if accounts %}
+  <label class="block text-sm font-medium text-slate-700 mb-1" for="account_id">{{ field_label }}</label>
+  <select id="account_id" name="account_id"
+          class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-600">
+    <option value="">— None —</option>
+    {% for a in accounts %}
+    <option value="{{ a.id }}" data-type="{{ a.type.value }}" {% if a.id == selected_account %}selected{% endif %}>{{ a.name }}{% if a.archived_at %} (archived){% endif %}</option>
+    {% endfor %}
+  </select>
+  {% else %}
+  <p class="text-sm text-slate-500"><a href="/accounts/new" class="text-green-700 hover:underline">Add an account</a> to record where bills are paid from.</p>
+  {% endif %}
+</div>
