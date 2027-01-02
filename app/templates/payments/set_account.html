@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Set Account – Bills Tracker{% endblock %}
+
+{% block content %}
+{% set back = "/payments" ~ query_with(params) %}
+{% set count = plan.change | length %}
+{% set target = plan.account.name if plan.account else "no account" %}
+{% set reasons = {
+  "has_account": "already has an account",
+  "same": "already on this account" if plan.account else "already has no account",
+  "method": "the payment method doesn't go with this account",
+  "own_bill": "a card can't pay its own bill",
+} %}
+<div class="mb-6">
+  <a href="{{ back }}" class="text-sm text-slate-500 hover:text-slate-700 transition">← Back to Payments</a>
+  <h1 class="text-2xl font-bold text-slate-800 mt-2">Set Account</h1>
+</div>
+
+{% if stale %}
+<div role="alert" class="mb-4 max-w-2xl text-sm px-4 py-3 rounded-lg bg-red-50 border border-red-200 text-red-700">
+  These payments have changed since you checked them, so nothing was saved. Check the list again.
+</div>
+{% endif %}
+
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-6 max-w-2xl">
+  {% if count %}
+  <p class="font-semibold text-slate-800">{{ count }} {{ "payment" if count == 1 else "payments" }} will be set to {{ target }}{% if params.q %}, from the search “{{ params.q }}”{% endif %}.</p>
+  {% else %}
+  <p class="font-semibold text-slate-800">No payments to change.</p>
+  {% endif %}
+  {% set replaced = plan.change | selectattr("account_id") | list | length %}
+  {% if replaced %}
+  <p class="mt-2 text-sm px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">{{ replaced }} of them already {{ "has an account, which" if replaced == 1 else "have an account, which" }} will be replaced. This can't be undone in one step.</p>
+  {% endif %}
+  {% if plan.skipped %}
+  <ul class="mt-2 text-sm text-slate-600 space-y-1">
+    {% for reason, text in reasons.items() if plan.skipped[reason] %}
+    <li>{{ plan.skipped[reason] }} skipped: {{ text }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if count %}
+  <div class="mt-4 max-h-96 overflow-y-auto border border-slate-200 rounded-lg" tabindex="0" role="region" aria-label="Payments that will change">
+    <table class="w-full text-sm">
+      <tbody class="divide-y divide-slate-100">
+        {% for p in plan.change %}
+        <tr>
+          <td class="px-3 py-2 text-slate-800">{{ p.bill_name }}{% if p.notes %}<span class="block text-xs text-slate-500 wrap-anywhere">{{ p.notes }}</span>{% endif %}{% if p.account_name %}<span class="block text-xs text-amber-800">Now: {{ p.account_name }}</span>{% endif %}</td>
+          <td class="px-3 py-2 text-slate-600 whitespace-nowrap">{{ p.paid_date | date_fmt }}</td>
+          <td class="px-3 py-2 text-right text-slate-700">{{ p.amount_paid | currency }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <form method="post" action="/payments/set-account" class="mt-5 flex gap-3">
+    {% for key in ("bill_id", "account", "q") if params[key] %}
+    <input type="hidden" name="{{ key }}" value="{{ params[key] }}">
+    {% endfor %}
+    <input type="hidden" name="to" value="{{ to }}">
+    {% if replace %}<input type="hidden" name="replace" value="on">{% endif %}
+    {% if count %}
+    <input type="hidden" name="fingerprint" value="{{ plan.fingerprint }}">
+    <button type="submit" class="bg-green-700 text-white text-sm px-5 py-2 rounded-lg hover:bg-green-800 transition">
+      Set {{ count }} {{ "payment" if count == 1 else "payments" }}
+    </button>
+    {% endif %}
+    <a href="{{ back }}" class="text-sm text-slate-600 px-5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 transition">Cancel</a>
+  </form>
+</div>
+{% endblock %}

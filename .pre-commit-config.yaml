@@ -30,8 +30,8 @@ repos:
         exclude: ^app/static/js/vendor/
         pass_filenames: false
       - id: node-test
-        name: node --test (trend math)
+        name: node --test
         entry: sh -c 'node --test tests/js/*.test.cjs'
         language: unsupported
-        files: ^(app/static/js/trend\.js|tests/js/)
+        files: ^(app/static/js/(trend|payment-form)\.js|tests/js/)
         pass_filenames: false

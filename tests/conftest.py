@@ -41,6 +41,7 @@ async def client():
     # Clean slate before each test
     await db.bills.delete_many({})
     await db.payments.delete_many({})
+    await db.accounts.delete_many({})
     await db.categories.delete_many({})
     await db.meta.delete_many({})
     await ensure_categories(db)
@@ -51,6 +52,7 @@ async def client():
     # Clean up after each test and close the connection
     await db.bills.delete_many({})
     await db.payments.delete_many({})
+    await db.accounts.delete_many({})
     await db.categories.delete_many({})
     await db.meta.delete_many({})
     await close_db()

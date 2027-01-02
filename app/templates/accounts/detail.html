@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}{{ account.name }} – Bills Tracker{% endblock %}
+
+{% block content %}
+{% set is_card = account.type == "credit_card" %}
+{% set button = "text-sm bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg hover:bg-slate-200 transition" %}
+{% set n = report.update | length %}
+<div class="mb-6">
+  <a href="/accounts" class="text-sm text-slate-500 hover:text-slate-700 transition">← Back to Accounts</a>
+  <div class="mt-2 flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-800 wrap-anywhere">{{ account.name }}</h1>
+      <p class="text-sm text-slate-500 mt-1">{{ account.type.label }}{% if account.archived_at %} · Archived {{ account.archived_at | date_fmt }}{% endif %}</p>
+    </div>
+    <div class="flex gap-2">
+      <a href="/accounts/{{ account.id }}/edit" class="{{ button }}">Edit</a>
+      {% if account.archived_at %}
+      <form method="post" action="/accounts/{{ account.id }}/unarchive"><button type="submit" class="{{ button }}">Unarchive</button></form>
+      {% else %}
+      {% set still_used = (" " ~ n ~ (" active bill still uses it." if n == 1 else " active bills still use it.")) if n else "" %}
+      <form method="post" action="/accounts/{{ account.id }}/archive"
+            onsubmit="return confirm({{ ('Archive ' ~ account.name ~ '?' ~ still_used) | tojson | forceescape }})"><button type="submit" class="{{ button }}">Archive</button></form>
+      {% endif %}
+    </div>
+  </div>
+  {% if account.notes %}<p class="mt-2 text-sm text-slate-600 wrap-anywhere">{{ account.notes }}</p>{% endif %}
+  {% if is_card %}
+  <p class="mt-2 text-sm text-slate-600">
+    {% if card_bill %}Its bill is <a href="/bills/{{ card_bill.id }}" class="text-green-700 hover:underline">{{ card_bill.name }}</a>{% if pays_card %}, usually paid from <a href="/accounts/{{ pays_card.id }}" class="text-green-700 hover:underline">{{ pays_card.name }}</a>{% endif %}.
+    {% else %}No bill linked. <a href="/accounts/{{ account.id }}/edit" class="text-green-700 hover:underline">Choose the bill this card's company sends you</a>.{% endif %}
+  </p>
+  {% endif %}
+</div>
+
+{% if error_message %}
+<div role="alert" class="mb-4 text-sm px-4 py-3 rounded-lg bg-red-50 border border-red-200 text-red-700">{{ error_message }}</div>
+{% endif %}
+{% if account.archived_at and n %}
+<div class="mb-4 text-sm px-4 py-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">This account is archived, but {{ n }} active {{ "bill still uses" if n == 1 else "bills still use" }} it.</div>
+{% endif %}
+
+<section class="bg-white rounded-xl shadow-sm border border-slate-200 mb-6">
+  <h2 class="font-semibold text-slate-700 px-4 lg:px-6 py-4">Update these if it changes</h2>
+  {% if report.update %}
+  <ul class="divide-y divide-slate-100 border-t border-slate-100 text-sm">
+    {% for bill in report.update %}
+    <li class="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 lg:px-6 py-3">
+      <a href="/bills/{{ bill.id }}" class="font-medium text-slate-800 hover:text-green-700 hover:underline">{{ bill.name }}</a>
+      {% if bill.autopay %}<span class="text-xs bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded-full font-medium">Autopay{% if bill.autopay_method %} · {{ bill.autopay_method.label }}{% endif %}</span>{% endif %}
+      <span class="ml-auto text-slate-500">{% if bill.status.value == "paid" %}Paid{% else %}Due {{ bill.due_date | date_fmt }}{% endif %}</span>
+      <span class="font-semibold text-slate-700 tabular-nums">{{ bill.amount | currency }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="px-4 lg:px-6 pb-5 text-sm text-slate-500">No bills use this account as their usual one.</p>
+  {% endif %}
+</section>
+
+{% if report.before %}
+<section class="bg-white rounded-xl shadow-sm border border-slate-200 mb-6">
+  <h2 class="font-semibold text-slate-700 px-4 lg:px-6 pt-4">Paid from here before</h2>
+  <p class="px-4 lg:px-6 pt-1 pb-3 text-xs text-slate-500">These bills have been paid from this account, but it isn't their usual one.</p>
+  <ul class="divide-y divide-slate-100 border-t border-slate-100 text-sm">
+    {% for row in report.before %}
+    <li class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 lg:px-6 py-3">
+      <span>
+        <a href="/bills/{{ row.bill.id }}" class="font-medium text-slate-800 hover:text-green-700 hover:underline">{{ row.bill.name }}</a>
+        <span class="block text-xs text-slate-500">{% if row.usual_account %}Usually paid from {{ row.usual_account }}{% else %}No usual account{% endif %}</span>
+      </span>
+      <span class="ml-auto text-slate-500">{{ row.amount | currency }} on {{ row.day | date_fmt }}</span>
+      <form method="post" action="/accounts/{{ account.id }}/bills/{{ row.bill.id }}">
+        <button type="submit" class="text-xs px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-green-700 transition">Set as usual account</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if monthly.has_payments %}
+<section class="mb-6">
+  <h2 class="font-semibold text-slate-700 mb-3">{{ "Charged per month" if is_card else "Out per month" }}</h2>
+  <div class="grid gap-3 sm:gap-5 sm:grid-cols-3 mb-6">
+    {% for label, value, sub in (("Average", report.average, "Complete months, up to the last 12"), ("Highest", report.highest, "Last 12 months and this one"), ("Projected next month", report.next_projected, "From active bills")) %}
+    <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
+      <p class="text-xs font-medium uppercase tracking-wide text-slate-600">{{ label }}</p>
+      <p class="mt-1 text-2xl font-bold text-slate-800">{{ value | currency }}</p>
+      <p class="mt-1 text-[13px] text-slate-600">{{ sub }}</p>
+    </div>
+    {% endfor %}
+  </div>
+  {% set total_title = "Charged to this card" if is_card else "Paid from this account" %}{% set total_height = "h-64" %}
+  {% include "reports/_monthly_total.html" %}
+</section>
+<script type="application/json" id="report-monthly">{{ monthly | tojson }}</script>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if monthly.has_payments %}
+<script src="/static/js/vendor/chart.umd.min.js?v={{ request.app.version }}"></script>
+<script src="/static/js/trend.js?v={{ request.app.version }}"></script>
+<script src="/static/js/reports.js?v={{ request.app.version }}"></script>
+{% endif %}
+{% endblock %}

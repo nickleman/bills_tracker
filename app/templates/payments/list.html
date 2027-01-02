@@ -13,12 +13,22 @@
   </a>
 </div>
 
-<form id="payment-filter" class="mb-4" onsubmit="return false" hx-sync="this:replace"
+<form id="payment-filter" class="mb-4 flex flex-wrap gap-2" onsubmit="return false" hx-sync="this:replace"
       hx-get="/payments/table" hx-target="#payment-table"
-      hx-trigger="input changed delay:200ms from:input[name=q], submit">
-  <input type="search" name="q" value="{{ q }}" autocomplete="off" placeholder="Search bill, date, amount, method, notes"
+      hx-trigger="input changed delay:200ms from:input[name=q], change from:select[name=account], submit">
+  <input type="search" name="q" value="{{ q }}" autocomplete="off" placeholder="Search bill, date, amount, method, account, notes"
          aria-label="Search payments"
          class="w-full sm:w-80 text-sm px-3 py-2 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-green-700/40">
+  {% if accounts %}
+  <select name="account" aria-label="Filter by account" autocomplete="off"
+          class="text-sm px-3 py-2 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-green-700/40">
+    <option value="">All accounts</option>
+    <option value="none" {% if account == "none" %}selected{% endif %}>No account</option>
+    {% for a in accounts %}
+    <option value="{{ a.id }}" {% if account == a.id %}selected{% endif %}>{{ a.name }}{% if a.archived_at %} (archived){% endif %}</option>
+    {% endfor %}
+  </select>
+  {% endif %}
   {% if bill_id %}<input type="hidden" name="bill_id" value="{{ bill_id }}">{% endif %}
 </form>
 

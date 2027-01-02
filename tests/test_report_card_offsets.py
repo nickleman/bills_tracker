@@ -237,3 +237,14 @@ async def test_unpaid_bill_never_reduces_an_actual_payment(client, due, visa_pai
     dec, jan = _month(r, 2026, 12), _month(r, 2027, 1)
     assert (dec.paid, dec.projected, dec.paid_card_offsets) == (500, 80, {})
     assert jan.projected_card_offsets == {"utilities": january}
+
+
+async def test_accounts_do_not_change_the_reports_yet(client):
+    await _netflix_and_visa(autopay=True, autopay_method="card")
+    await _electric_and_visa()
+    before = (await _monthly(), await _summary())
+    db = get_database()
+    account = {"$set": {"account_id": "f" * 24}}
+    await db.bills.update_many({}, account)
+    await db.payments.update_many({}, account)
+    assert (await _monthly(), await _summary()) == before

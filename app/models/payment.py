@@ -40,6 +40,7 @@ class PaymentBase(BaseModel):
     amount_paid: float = Field(..., ge=0, description="Amount paid in USD")
     paid_date: datetime = Field(..., description="Date payment was made")
     payment_method: PaymentMethod = Field(PaymentMethod.other, description="Payment method used")
+    account_id: PyObjectId | None = Field(None, description="Account this was paid from")
     notes: str | None = Field(None, max_length=500, description="Optional notes")
 
 
@@ -50,6 +51,7 @@ class PaymentCreate(PaymentBase):
 class Payment(PaymentBase):
     id: PyObjectId = Field(alias="_id")
     bill_name: str | None = Field(None, description="Denormalized bill name for display")
+    account_name: str | None = Field(None, description="Account name for display")
     created_at: datetime
 
     model_config = {"populate_by_name": True}
