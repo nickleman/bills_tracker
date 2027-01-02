@@ -58,6 +58,15 @@
         </svg>
         Categories
       </a>
+      <a href="/accounts"
+         class="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition
+                {% if request.url.path.startswith('/accounts') %}bg-slate-700 text-white{% else %}hover:bg-slate-700 hover:text-white{% endif %}">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z"/>
+        </svg>
+        Accounts
+      </a>
       <a href="/payments"
          class="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition
                 {% if request.url.path.startswith('/payments') %}bg-slate-700 text-white{% else %}hover:bg-slate-700 hover:text-white{% endif %}">

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% set title = "Edit Account" if account else "Add Account" %}
+{% block title %}{{ title }} – Bills Tracker{% endblock %}
+
+{% block content %}
+{% set input = "w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-600" %}
+<div class="mb-6">
+  <a href="/accounts" class="text-sm text-slate-500 hover:text-slate-700 transition">← Back to Accounts</a>
+  <h1 class="text-2xl font-bold text-slate-800 mt-2">{{ title }}</h1>
+</div>
+
+{% if error_message %}
+<div role="alert" class="mb-4 max-w-lg text-sm px-4 py-3 rounded-lg bg-red-50 border border-red-200 text-red-700">
+  {{ error_message }}
+</div>
+{% endif %}
+
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 lg:p-6 max-w-lg">
+  <form method="post" action="{{ '/accounts/' ~ account.id ~ '/edit' if account else '/accounts' }}" class="space-y-5">
+    <div>
+      <label class="block text-sm font-medium text-slate-700 mb-1" for="name">Account Name</label>
+      <input type="text" id="name" name="name" required maxlength="40" autocomplete="off" value="{{ values.name or '' }}"
+             placeholder="Joint Checking" aria-describedby="name-hint" class="{{ input }}" />
+      <p id="name-hint" class="mt-1 text-xs text-slate-500">A name you'll recognise. Don't enter the account or card number.</p>
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-slate-700 mb-1" for="type">Type</label>
+      <select id="type" name="type" class="{{ input }}" onchange="toggleCardBill()">
+        {% for t in types %}
+        <option value="{{ t.value }}" {% if t == values.type %}selected{% endif %}>{{ t.label }}</option>
+        {% endfor %}
+      </select>
+      <p class="mt-1 text-xs text-slate-500">For a debit card, add the bank account it takes money from.</p>
+    </div>
+    <div id="card-bill-field" class="{% if values.type != 'credit_card' %}hidden{% endif %}">
+      <label class="block text-sm font-medium text-slate-700 mb-1" for="card_bill_id">This card's bill</label>
+      <select id="card_bill_id" name="card_bill_id" aria-describedby="card-bill-hint" class="{{ input }}">
+        <option value="">— None —</option>
+        {% for b in card_bills %}
+        <option value="{{ b.id }}" {% if b.id == values.card_bill_id %}selected{% endif %}>{{ b.name }}{% if b.archived_at %} (archived){% endif %}</option>
+        {% endfor %}
+      </select>
+      <p id="card-bill-hint" class="mt-1 text-xs text-slate-500">The bill the card company sends you. Only bills in the Credit Card category are listed.</p>
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-slate-700 mb-1" for="notes">Notes (optional)</label>
+      <textarea id="notes" name="notes" rows="2" maxlength="500" class="{{ input }}">{{ values.notes or '' }}</textarea>
+    </div>
+    <div class="flex gap-3 pt-2">
+      <button type="submit" class="bg-green-700 text-white text-sm px-5 py-2 rounded-lg hover:bg-green-800 transition">
+        {{ "Save Changes" if account else "Add Account" }}
+      </button>
+      <a href="/accounts" class="text-sm text-slate-600 px-5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 transition">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function toggleCardBill() {
+    document.getElementById("card-bill-field").classList
+      .toggle("hidden", document.getElementById("type").value !== "credit_card");
+  }
+  toggleCardBill();
+</script>
+{% endblock %}

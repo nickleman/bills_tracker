@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Accounts – Bills Tracker{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex items-center justify-between gap-4">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-800">Accounts</h1>
+    <p class="text-sm text-slate-500 mt-1">The bank accounts and cards you pay bills from</p>
+  </div>
+  <a href="/accounts/new"
+     class="shrink-0 bg-green-700 text-white text-sm px-4 py-2 rounded-lg hover:bg-green-800 transition">
+    + Add Account
+  </a>
+</div>
+
+<nav aria-label="Filter accounts" class="mb-4 flex gap-2 text-sm">
+  {% for label, url, active in (("Active", "/accounts", not archived_view), ("Archived", "/accounts?archived=true", archived_view)) %}
+  <a href="{{ url }}" {% if active %}aria-current="page"{% endif %}
+     class="px-3 py-1.5 rounded-full border transition {% if active %}bg-green-700 border-green-700 text-white{% else %}bg-white border-slate-200 text-slate-600 hover:bg-slate-50{% endif %}">{{ label }}</a>
+  {% endfor %}
+</nav>
+
+<div class="bg-white rounded-xl shadow-sm border border-slate-200">
+  {% if rows %}
+  <table class="stack-table w-full text-sm">
+    <thead class="max-lg:hidden! bg-slate-50 text-slate-500 text-xs uppercase">
+      <tr>
+        <th class="px-6 py-3 text-left font-medium">Account</th>
+        <th class="px-6 py-3 text-left font-medium">Type</th>
+        <th class="px-6 py-3 text-right font-medium">Bills</th>
+        <th class="px-6 py-3 text-left font-medium">Last payment</th>
+        <th class="px-6 py-3 text-center font-medium">Actions</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for account, usage in rows %}
+      {% set n = usage.active_bills %}
+      {% set still_used = (" " ~ n ~ (" active bill still uses it." if n == 1 else " active bills still use it.")) if n else "" %}
+      <tr data-account="{{ account.id }}" class="hover:bg-slate-50 transition">
+        <td class="max-lg:order-1 px-6 py-3 font-medium text-slate-800">{{ account.name }}</td>
+        <td class="max-lg:order-3 px-6 py-3 text-slate-600">{{ account.type.label }}</td>
+        <td data-bills="{{ n }}" class="max-lg:order-2 px-6 py-3 text-right font-semibold text-slate-700">{{ n }}<span class="lg:hidden font-normal text-slate-500"> {{ "bill" if n == 1 else "bills" }}</span></td>
+        <td class="max-lg:order-4 px-6 py-3 text-slate-600 max-lg:text-right">{{ (usage.last_paid | date_fmt) or "—" }}</td>
+        <td class="max-lg:order-5 max-lg:col-span-full px-6 py-3">
+          <div class="flex items-center lg:justify-center gap-3 text-xs">
+            <a href="/accounts/{{ account.id }}/edit" class="max-lg:py-2 text-slate-500 hover:text-green-700 transition">Edit</a>
+            {% if account.archived_at %}
+            <form method="post" action="/accounts/{{ account.id }}/unarchive">
+              <button type="submit" class="max-lg:py-2 text-slate-500 hover:text-green-700 transition">Unarchive</button>
+            </form>
+            {% else %}
+            <form method="post" action="/accounts/{{ account.id }}/archive"
+                  onsubmit="return confirm({{ ('Archive ' ~ account.name ~ '?' ~ still_used) | tojson | forceescape }})">
+              <button type="submit" class="max-lg:py-2 text-slate-500 hover:text-green-700 transition">Archive</button>
+            </form>
+            {% endif %}
+            {% if not usage.in_use %}
+            <form method="post" action="/accounts/{{ account.id }}/delete"
+                  onsubmit="return confirm({{ ('Delete ' ~ account.name ~ '?') | tojson | forceescape }})">
+              <button type="submit" class="max-lg:py-2 text-red-600 hover:text-red-800 transition">Delete</button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% elif archived_view %}
+  <p class="px-6 py-12 text-center text-slate-500 text-sm">No archived accounts.</p>
+  {% else %}
+  <p class="px-6 py-12 text-center text-slate-500 text-sm">
+    No accounts yet. Add one to see which bills it pays and what to update if it changes.
+  </p>
+  {% endif %}
+</div>
+{% endblock %}
