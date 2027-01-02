@@ -332,19 +332,20 @@ async def _recent_paid(
 
 
 @dataclass(frozen=True)
-class _ProjectedPayment:
+class ProjectedPayment:
+    bill_id: str
     day: date
     category: str
     amount: float
     method: str | None
 
 
-async def _projected_payments(
+async def projected_payments(
     db: AsyncDatabase, known: Mapping[str, Any], today: date
-) -> list[_ProjectedPayment]:
+) -> list[ProjectedPayment]:
     """Expected payments up to the horizon, each with the method it will likely use:
     the autopay method, else the one last used."""
-    out: list[_ProjectedPayment] = []
+    out: list[ProjectedPayment] = []
     horizon = horizon_end(today)
     amounts: dict[str, list[float]] = defaultdict(list)
     last_method: dict[str, str] = {}
@@ -362,7 +363,7 @@ async def _projected_payments(
         amount = avg if avg is not None else bill.amount
         method = (bill.autopay and bill.autopay_method) or last_method.get(str(bill.id))
         out.extend(
-            _ProjectedPayment(occ, _rk(bill.category, known), amount, method)
+            ProjectedPayment(str(bill.id), occ, _rk(bill.category, known), amount, method)
             for occ in project_occurrences(bill.due_date.date(), delta, today, horizon)
         )
     return out
@@ -395,7 +396,7 @@ async def get_card_offsets(db: AsyncDatabase, today: date) -> list[Offset]:
         if bill is not None:
             category = _rk(bill.category, known)
             add(p["paid_date"].date(), category, p["amount_paid"], p["payment_method"], False)
-    for e in await _projected_payments(db, known, today):
+    for e in await projected_payments(db, known, today):
         add(e.day, e.category, e.amount, e.method, True)
     return match_charges(charges, payments)
 
@@ -412,7 +413,7 @@ async def get_projection(
     out: dict[date, dict[str, float]] = {
         cur + relativedelta(months=i): defaultdict(float) for i in range(4)
     }
-    for e in await _projected_payments(db, known, today):
+    for e in await projected_payments(db, known, today):
         out[month_start(e.day)][e.category] += e.amount
     _subtract_offsets(out, _offsets_by_month(offsets, projected=True))
     return out

@@ -19,7 +19,7 @@ ErrorCode = (
     UseError | Literal["invalid", "duplicate", "not_found", "in_use", "bad_bill", "conflict"]
 )
 
-_MESSAGES: dict[str, str] = {
+MESSAGES: dict[str, str] = {
     "own_bill": "A card can't pay its own bill.",
     "needs_card": "The Credit Card method needs a credit card account, or no account.",
     "card_method": "A credit card account only works with Credit Card, PayPal/Venmo or Other.",
@@ -44,7 +44,7 @@ class AccountError(Exception):
                 f"That doesn't fit {self.count} of this account's bills and payments: "
                 "their payment method doesn't match, or the card would pay its own bill."
             )
-        return _MESSAGES[self.code]
+        return MESSAGES[self.code]
 
 
 @dataclass

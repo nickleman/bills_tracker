@@ -1,3 +1,5 @@
+from dataclasses import asdict
+from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -7,7 +9,10 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.database import get_database
 from app.models.account import Account, AccountCreate, AccountType, AccountUpdate
+from app.models.bill import BillUpdate
+from app.routes.reports import get_today
 from app.services import account_service, bill_service
+from app.services.account_report_service import get_account_report
 from app.services.account_service import AccountError, Usage
 from app.services.card_offsets import CREDIT_CARD_KEY
 from app.views import templates
@@ -116,6 +121,59 @@ async def accounts_create(
     except AccountError as err:
         return await _form_page(request, db, values, error=err.message)
     return RedirectResponse(url="/accounts", status_code=303)
+
+
+@web_router.get("/accounts/{account_id}", response_class=HTMLResponse)
+async def accounts_detail(
+    request: Request,
+    account_id: str,
+    error: str | None = None,
+    db: AsyncDatabase = Depends(get_database),
+    today: date = Depends(get_today),
+):
+    account = await _require_account(db, account_id)
+    report = await get_account_report(db, account, today)
+    card_bill = (
+        await bill_service.get_bill(db, account.card_bill_id) if account.card_bill_id else None
+    )
+    pays_card = (
+        await account_service.get_account(db, card_bill.account_id)
+        if card_bill and card_bill.account_id
+        else None
+    )
+    response = templates.TemplateResponse(
+        request,
+        "accounts/detail.html",
+        {
+            "account": account,
+            "report": report,
+            "card_bill": card_bill,
+            "pays_card": pays_card,
+            "monthly": {
+                "months": [asdict(m) for m in report.months],
+                "has_payments": any(m.paid or m.projected for m in report.months),
+            },
+            "error_message": account_service.MESSAGES.get(error or ""),
+        },
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@web_router.post("/accounts/{account_id}/bills/{bill_id}")
+async def accounts_set_usual(
+    account_id: str, bill_id: str, db: AsyncDatabase = Depends(get_database)
+):
+    """Make this the bill's usual account."""
+    account = await _require_account(db, account_id)
+    url = f"/accounts/{account_id}"
+    try:
+        bill = await bill_service.update_bill(db, bill_id, BillUpdate(account_id=account.id))
+    except AccountError as err:
+        return RedirectResponse(url=f"{url}?error={err.code}", status_code=303)
+    if bill is None:
+        raise HTTPException(status_code=404, detail="Bill not found")
+    return RedirectResponse(url=url, status_code=303)
 
 
 @web_router.get("/accounts/{account_id}/edit", response_class=HTMLResponse)

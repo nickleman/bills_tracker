@@ -37,7 +37,7 @@
       {% set n = usage.active_bills %}
       {% set still_used = (" " ~ n ~ (" active bill still uses it." if n == 1 else " active bills still use it.")) if n else "" %}
       <tr data-account="{{ account.id }}" class="hover:bg-slate-50 transition">
-        <td class="max-lg:order-1 px-6 py-3 font-medium text-slate-800">{{ account.name }}</td>
+        <td class="max-lg:order-1 px-6 py-3 font-medium text-slate-800"><a href="/accounts/{{ account.id }}" class="hover:text-green-700 hover:underline">{{ account.name }}</a></td>
         <td class="max-lg:order-3 px-6 py-3 text-slate-600">{{ account.type.label }}</td>
         <td data-bills="{{ n }}" class="max-lg:order-2 px-6 py-3 text-right font-semibold text-slate-700">{{ n }}<span class="lg:hidden font-normal text-slate-500"> {{ "bill" if n == 1 else "bills" }}</span></td>
         <td class="max-lg:order-4 px-6 py-3 text-slate-600 max-lg:text-right">{{ (usage.last_paid | date_fmt) or "—" }}</td>
