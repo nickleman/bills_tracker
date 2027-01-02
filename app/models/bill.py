@@ -61,7 +61,7 @@ class BillBase(BaseModel):
     frequency: BillFrequency | None = Field(None, description="Recurrence frequency")
     autopay: bool = Field(False, description="Whether this bill is paid automatically")
     autopay_method: PaymentMethod | None = Field(
-        None, description="Payment method used for autopay"
+        None, description="Method this is usually paid by, with or without autopay"
     )
     account_id: PyObjectId | None = Field(None, description="Account this is usually paid from")
     notes: str | None = Field(None, max_length=500, description="Optional notes")
@@ -87,7 +87,7 @@ class BillUpdate(BaseModel):
     recurring: bool | None = None
     frequency: BillFrequency | None = None
     autopay: bool | None = None
-    autopay_method: PaymentMethod | None = None  # null clears it
+    autopay_method: PaymentMethod | None = None  # null clears it; leave it out to keep it
     account_id: PyObjectId | None = None  # null clears it; leave it out to keep it
     notes: str | None = Field(None, max_length=500)
 

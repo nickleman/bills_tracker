@@ -128,8 +128,7 @@ async def get_bill(db: AsyncDatabase, bill_id: str) -> Bill | None:
 
 async def create_bill(db: AsyncDatabase, data: BillCreate) -> Bill:
     """Raises AccountError when the bill can't be paid from its account."""
-    method = data.autopay_method if data.autopay else None
-    account_id = await require_usable(db, data.account_id, method, None)
+    account_id = await require_usable(db, data.account_id, data.autopay_method, None)
     now = datetime.now(UTC)
     doc = data.model_dump()
     doc["account_id"] = account_id
@@ -148,15 +147,12 @@ async def update_bill(db: AsyncDatabase, bill_id: str, data: BillUpdate) -> Bill
     updates = {k: v for k, v in data.model_dump().items() if v is not None}
     if "account_id" in data.model_fields_set:
         updates["account_id"] = data.account_id
-    if data.autopay is False or (
-        "autopay_method" in data.model_fields_set and data.autopay_method is None
-    ):
-        updates["autopay_method"] = None
+    if "autopay_method" in data.model_fields_set:
+        updates["autopay_method"] = data.autopay_method
     if not updates:
         return current
     changed = current.model_copy(update=updates)
-    method = changed.autopay_method if changed.autopay else None
-    account_id = await require_usable(db, changed.account_id, method, current.id)
+    account_id = await require_usable(db, changed.account_id, changed.autopay_method, current.id)
     if "account_id" in updates:
         updates["account_id"] = account_id
     updates["updated_at"] = datetime.now(UTC)

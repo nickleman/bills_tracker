@@ -25,9 +25,15 @@
 <input type="hidden" name="sort" value="{{ sort }}" form="payment-filter">
 <input type="hidden" name="dir" value="{{ sort_dir }}" form="payment-filter">
   {% if payments %}
+  {% if accounts %}<span hidden data-filter="{{ query_with(filters) }}"></span>{% endif %}
   <table class="stack-table w-full text-sm">
     <thead class="bg-slate-50 text-slate-500 text-xs uppercase">
       <tr>
+        {% if accounts %}
+        <th class="lg:w-px lg:pl-6 lg:py-3 text-left font-medium normal-case max-lg:w-full">
+          <label class="flex items-center gap-2"><input type="checkbox" data-select="page" disabled autocomplete="off" aria-label="Select this page" class="w-4 h-4 rounded border-slate-300 accent-green-700"><span class="lg:hidden">Select this page</span></label>
+        </th>
+        {% endif %}
         <th class="lg:hidden font-medium normal-case">Sort by</th>
         {{ sort_th("bill", "Bill", "text-left") }}
         {{ sort_th("date", "Date Paid", "text-left") }}
@@ -39,7 +45,12 @@
     </thead>
     <tbody class="divide-y divide-slate-100">
       {% for payment in payments %}
-      <tr class="max-lg:grid-cols-[minmax(0,1fr)_auto_auto]! hover:bg-slate-50 transition">
+      <tr class="{{ 'max-lg:grid-cols-[auto_minmax(0,1fr)_auto_auto]!' if accounts else 'max-lg:grid-cols-[minmax(0,1fr)_auto_auto]!' }} hover:bg-slate-50 transition">
+        {% if accounts %}
+        <td class="max-lg:order-first max-lg:row-span-2 lg:pl-6 lg:py-3">
+          <label class="flex max-lg:p-3 max-lg:-m-3"><input type="checkbox" data-select="{{ payment.id }}" disabled autocomplete="off" aria-label="Select {{ payment.bill_name }}, {{ payment.paid_date | date_fmt }}, {{ payment.amount_paid | currency }}" class="w-4 h-4 rounded border-slate-300 accent-green-700"></label>
+        </td>
+        {% endif %}
         <td class="max-lg:order-1 px-6 py-3 font-medium text-slate-800">{{ payment.bill_name }}</td>
         <td class="max-lg:order-4 lg:max-xl:whitespace-nowrap px-6 py-3 text-slate-600">{{ payment.paid_date | date_fmt }}</td>
         <td class="max-lg:order-2 px-6 py-3 text-right font-semibold text-green-700">{{ payment.amount_paid | currency }}</td>
@@ -51,7 +62,7 @@
         </td>
         <td class="max-lg:order-6 max-lg:col-span-full px-6 py-3 text-slate-500 text-xs max-lg:wrap-anywhere{% if not payment.notes %} max-lg:hidden{% endif %}">{{ payment.notes or '—' }}</td>
         <td class="max-lg:order-3 max-lg:row-span-2 px-6 py-3 text-center">
-          <form method="post" action="/payments/{{ payment.id }}/delete{{ query_with(params) }}"
+          <form method="post" data-delete="{{ payment.id }}" action="/payments/{{ payment.id }}/delete{{ query_with(params) }}"
                 onsubmit="return confirm('Delete this payment?')">
             <button type="submit" title="Delete"
                     class="max-lg:p-3 max-lg:-mr-3 text-slate-400 hover:text-red-600 transition">
@@ -82,12 +93,14 @@
   </nav>
   {% endif %}
   {% if accounts %}
-  <details class="border-t border-slate-200 text-sm">
-    <summary class="px-4 lg:px-6 py-3 cursor-pointer text-slate-600 hover:text-green-700 transition">Set account for {{ "this payment" if page.total == 1 else "all " ~ page.total ~ " results" }}</summary>
-    <form method="get" action="/payments/set-account" class="flex flex-wrap items-center gap-3 px-4 lg:px-6 pb-4">
-      {% for key in ("bill_id", "account", "q") if params[key] %}
-      <input type="hidden" name="{{ key }}" value="{{ params[key] }}">
+  {% set scope = "this payment" if page.total == 1 else "all " ~ page.total ~ " results" %}
+  <details id="set-account" class="border-t border-slate-200 text-sm rounded-b-xl bg-white data-active:sticky data-active:bottom-0 data-active:shadow-[0_-4px_12px_rgb(0_0_0/0.08)]">
+    <summary class="px-4 lg:px-6 py-3 cursor-pointer text-slate-600 hover:text-green-700 transition">Set account for <span data-scope="{{ scope }}">{{ scope }}</span></summary>
+    <form method="get" action="/payments/set-account" data-all="/payments/set-account" data-review="/payments/set-account/review" class="flex flex-wrap items-center gap-3 px-4 lg:px-6 pb-4">
+      {% for key, value in params.items() %}
+      <input type="hidden" name="{{ key }}" value="{{ value }}">
       {% endfor %}
+      <input type="hidden" name="ids" disabled>
       <select name="to" required aria-label="Account to set" class="px-3 py-2 rounded-lg border border-slate-200 bg-white">
         <option value="">— Choose an account —</option>
         {% for a in accounts %}
@@ -100,6 +113,7 @@
         Replace existing accounts
       </label>
       <button type="submit" class="px-4 py-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition">Review changes</button>
+      <button type="button" data-clear hidden class="px-2 py-2 text-slate-500 hover:text-green-700 transition">Clear selection</button>
     </form>
   </details>
   {% endif %}

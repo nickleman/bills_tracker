@@ -33,5 +33,5 @@ repos:
         name: node --test
         entry: sh -c 'node --test tests/js/*.test.cjs'
         language: unsupported
-        files: ^(app/static/js/(trend|payment-form)\.js|tests/js/)
+        files: ^(app/static/js/(trend|payment-form|payment-select)\.js|tests/js/)
         pass_filenames: false

@@ -158,7 +158,7 @@ Accounts can be listed, created, changed, archived and deleted under `/api/v1/ac
 Two pull requests, each usable on its own *(my call)*:
 
 1. **1.8.0:** accounts, both forms, the account pages and setting old payments in bulk. Reports don't change.
-2. **1.9.0:** reports match charges per card.
+2. **1.10.0:** reports match charges per card.
 
 This lets the owner fill in old payments and check them before any report numbers move.
 

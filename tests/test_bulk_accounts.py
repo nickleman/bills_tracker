@@ -178,3 +178,88 @@ async def test_confirmation_shows_accounts_being_replaced(client):
     assert page.count("Now: Ally") == 1
     page = words(await client.get(URL, params={"to": chase.id}))
     assert "will be replaced" not in page
+
+
+REVIEW = f"{URL}/review"
+
+
+async def ids(**query: Any) -> list[str]:
+    return [str(p["_id"]) async for p in get_database().payments.find(query)]
+
+
+async def test_selected_payments_only(client):
+    ally = await add()
+    bill = await make_bill(get_database(), name="Water")
+    for _ in range(60):
+        await pay(bill, "ally")
+    picked = (await ids())[:2] + (await ids())[-1:]  # on both pages of the list
+    data = {"q": "ally", "sort": "amount", "dir": "asc", "page": "2", "to": ally.id}
+    data["ids"] = ",".join(picked)
+    shown = await client.post(REVIEW, data=data)
+    assert shown.status_code == 200
+    assert "3 payments will be set to Ally, from the 3 you selected" in words(shown)
+    assert await by_account() == {None: 60}
+    r = await client.post(URL, data={**data, "fingerprint": fingerprint(shown)})
+    assert r.headers["location"] == "/payments?q=ally&sort=amount&dir=asc&page=2"
+    assert sorted(await ids(account_id=ally.id)) == sorted(picked)
+
+
+async def test_empty_or_bad_selection_never_means_everything(client):
+    ally = await add()
+    await pay(await make_bill(get_database(), name="Water"), None)
+    for value in ({}, {"ids": ""}, {"ids": ","}, {"ids": "nope"}):
+        r = await client.post(REVIEW, data={"to": ally.id, **value})
+        assert r.status_code == 200 and "No payments to change" in words(r)
+        assert 'name="fingerprint"' not in r.text
+        r = await client.post(URL, data={"to": ally.id, **value, "fingerprint": "x"})
+        assert r.status_code == 409
+    assert await by_account() == {None: 1}
+
+
+async def test_selection_skips_and_reports(client):
+    ally, chase = await add(), await add("Chase")
+    bill = await make_bill(get_database(), name="Water")
+    await pay(bill, None)
+    await pay(bill, None, account=chase.id)
+    picked = [*await ids(), "f" * 24]
+    data = {"ids": ",".join(picked), "account": "none", "to": ally.id}
+    page = words(await client.post(REVIEW, data=data))
+    assert "1 payment will be set to Ally, from the 3 you selected" in page
+    assert "1 skipped: already has an account" in page
+    assert "1 skipped: no longer exists" in page
+
+
+async def test_selection_deleted_while_reviewing(client):
+    ally = await add()
+    bill = await make_bill(get_database(), name="Water")
+    await pay(bill, None)
+    await pay(bill, None)
+    picked = await ids()
+    data = {"ids": ",".join(picked), "to": ally.id}
+    shown = await client.post(REVIEW, data=data)
+    await client.delete(f"/api/v1/payments/{picked[0]}")
+    r = await client.post(URL, data={**data, "fingerprint": fingerprint(shown)})
+    assert r.status_code == 409 and f'name="ids" value="{data["ids"]}"' in r.text
+    assert await by_account() == {None: 1}
+
+
+async def test_all_results_keep_the_place_in_the_list(client):
+    ally = await add()
+    await pay(await make_bill(get_database(), name="Water"), None)
+    r = await apply(client, sort="bill", dir="asc", to=ally.id)
+    assert r.headers["location"] == "/payments?sort=bill&dir=asc"
+
+
+async def test_list_has_checkboxes_only_with_accounts(client):
+    bill = await make_bill(get_database(), name="Water")
+    await pay(bill, "ally")
+    assert "data-select" not in (await client.get("/payments")).text
+    await add()
+    page = (await client.get("/payments?q=ally")).text
+    (payment,) = await ids()
+    boxes = re.findall(r"<input[^>]*data-select[^>]*>", page)
+    assert len(boxes) == 2 and all("disabled" in b for b in boxes)
+    assert f'data-select="{payment}"' in page and 'data-filter="?q=ally"' in page
+    assert "payment-select.js" in page
+    table = (await client.get("/payments/table?q=ally&sort=bill&dir=asc")).text
+    assert 'data-filter="?q=ally"' in table  # sorting keeps the selection

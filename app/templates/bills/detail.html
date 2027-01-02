@@ -89,11 +89,15 @@
     <div>
       <p class="text-xs text-slate-500 uppercase tracking-wide">Autopay</p>
       <p class="text-sm font-medium text-slate-700 mt-1">
-        {% if bill.autopay %}
-          Yes – {{ bill.autopay_method.label if bill.autopay_method else "method not set" }}
-        {% else %}No{% endif %}
+        {{ "Yes" if bill.autopay else "No" }}
       </p>
     </div>
+    {% if bill.autopay_method %}
+    <div>
+      <p class="text-xs text-slate-500 uppercase tracking-wide">Usual payment method</p>
+      <p class="text-sm font-medium text-slate-700 mt-1">{{ bill.autopay_method.label }}</p>
+    </div>
+    {% endif %}
     {% if account %}
     <div>
       <p class="text-xs text-slate-500 uppercase tracking-wide">Usually paid from</p>

@@ -46,7 +46,8 @@
     {% for bill in report.update %}
     <li class="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 lg:px-6 py-3">
       <a href="/bills/{{ bill.id }}" class="font-medium text-slate-800 hover:text-green-700 hover:underline">{{ bill.name }}</a>
-      {% if bill.autopay %}<span class="text-xs bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded-full font-medium">Autopay{% if bill.autopay_method %} · {{ bill.autopay_method.label }}{% endif %}</span>{% endif %}
+      {% if bill.autopay %}<span class="text-xs bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded-full font-medium">Autopay{% if bill.autopay_method %} · {{ bill.autopay_method.label }}{% endif %}</span>
+      {% elif bill.autopay_method %}<span class="text-xs bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full">{{ bill.autopay_method.label }}</span>{% endif %}
       <span class="ml-auto text-slate-500">{% if bill.status.value == "paid" %}Paid{% else %}Due {{ bill.due_date | date_fmt }}{% endif %}</span>
       <span class="font-semibold text-slate-700 tabular-nums">{{ bill.amount | currency }}</span>
     </li>
@@ -66,11 +67,12 @@
     <li class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 lg:px-6 py-3">
       <span>
         <a href="/bills/{{ row.bill.id }}" class="font-medium text-slate-800 hover:text-green-700 hover:underline">{{ row.bill.name }}</a>
-        <span class="block text-xs text-slate-500">{% if row.usual_account %}Usually paid from {{ row.usual_account }}{% else %}No usual account{% endif %}</span>
+        <span class="block text-xs text-slate-500">{% if row.usual_account %}Usually paid from {{ row.usual_account }}{% else %}No usual account{% endif %}{% if row.bill.autopay_method %} · {{ row.bill.autopay_method.label }}{% endif %}</span>
       </span>
-      <span class="ml-auto text-slate-500">{{ row.amount | currency }} on {{ row.day | date_fmt }}</span>
+      <span class="ml-auto text-slate-500">{{ row.amount | currency }} on {{ row.day | date_fmt }} · {{ row.method.label }}</span>
       <form method="post" action="/accounts/{{ account.id }}/bills/{{ row.bill.id }}">
-        <button type="submit" class="text-xs px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-green-700 transition">Set as usual account</button>
+        <input type="hidden" name="method" value="{{ row.method.value }}">
+        <button type="submit" class="text-xs px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-green-700 transition">Set as usual</button>
       </form>
     </li>
     {% endfor %}

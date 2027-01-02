@@ -155,7 +155,7 @@ async def bills_create(
     freq = BillFrequency(frequency) if frequency in [f.value for f in BillFrequency] else None
     ap_method = (
         PaymentMethod(autopay_method)
-        if is_autopay and autopay_method in [m.value for m in PaymentMethod]
+        if autopay_method in [m.value for m in PaymentMethod]
         else None
     )
 
@@ -244,11 +244,10 @@ async def bills_update(
     except ValueError:
         raise HTTPException(status_code=422, detail="Invalid date format")
 
-    is_autopay = autopay == "on"
     freq = BillFrequency(frequency) if frequency in [f.value for f in BillFrequency] else None
     ap_method = (
         PaymentMethod(autopay_method)
-        if is_autopay and autopay_method in [m.value for m in PaymentMethod]
+        if autopay_method in [m.value for m in PaymentMethod]
         else None
     )
 
@@ -260,15 +259,17 @@ async def bills_update(
         status=status,
         recurring=recurring == "on",
         frequency=freq,
-        autopay=is_autopay,
-        autopay_method=ap_method,
+        autopay=autopay == "on",
         notes=notes or None,
     )
     bill = await bill_service.get_bill(db, bill_id)
     if not bill:
         raise HTTPException(status_code=404, detail="Bill not found")
-    # FastAPI reads an empty field as missing; only a form without it keeps the account.
-    if "account_id" in await request.form():
+    # FastAPI reads an empty field as missing; only a form without it keeps the value.
+    form = await request.form()
+    if "autopay_method" in form:
+        update_data.autopay_method = ap_method
+    if "account_id" in form:
         update_data.account_id = PyObjectId(account_id) if account_id else None
     # An untouched dropdown means "keep the bill's category": the one it was
     # rendered with may since have been merged into another and no longer exist.
@@ -278,9 +279,9 @@ async def bills_update(
     try:
         await bill_service.update_bill(db, bill_id, update_data)
     except AccountError as err:
-        typed = update_data.model_dump(exclude={"category", "account_id"}) | {"category": category}
-        if "account_id" in update_data.model_fields_set:
-            typed["account_id"] = update_data.account_id
+        sent = update_data.model_fields_set
+        kept = {"account_id", "autopay_method"} - sent
+        typed = update_data.model_dump(exclude={"category", *kept}) | {"category": category}
         return await _form_page(
             request, db, bill.model_copy(update=typed), bill_id, err.message, category_original
         )
