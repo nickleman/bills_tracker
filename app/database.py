@@ -43,6 +43,8 @@ async def connect_db() -> None:
     await db.bills.create_index("status")
     await db.payments.create_index("bill_id")
     await db.payments.create_index("paid_date")
+    await db.payments.create_index("account_id")
+    await db.bills.create_index("account_id")
     await db.categories.create_index("key", unique=True)
 
 
