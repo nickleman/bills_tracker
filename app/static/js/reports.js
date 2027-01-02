@@ -129,15 +129,15 @@ window.reportCharts = window.reportCharts || {};
     "monthly-category": function (data) {
       var months = data.months;
       var datasets = [];
-      function sum(m, field, keys) {
-        return keys.reduce(function (t, k) { return t + (m[field][k] || 0); }, 0);
+      function values(kind, keys) {
+        return months.map(function (m) { return window.reportTrend.seriesValue(m, kind, keys, []); });
       }
       data.category_meta.forEach(function (c) {
         var key = c.category;
-        datasets.push({ label: c.label, data: months.map(function (m) { return sum(m, "paid_by_category", c.keys); }),
+        datasets.push({ label: c.label, data: values("paid", c.keys), keys: c.keys, kind: "paid",
           backgroundColor: c.color, borderColor: "#fff", borderWidth: barGap, borderSkipped: false, stack: "s", categoryKey: key });
         datasets.push({ label: c.label + " (projected)",
-          data: months.map(function (m) { return sum(m, "projected_by_category", c.keys); }),
+          data: values("projected", c.keys), keys: c.keys, kind: "projected",
           backgroundColor: hexAlpha(c.color, 0.45), borderWidth: 0, borderSkipped: false, stack: "s",
           dashedOutline: true, outlineColor: c.color, categoryKey: key });
       });
@@ -234,29 +234,33 @@ window.reportCharts = window.reportCharts || {};
     try { return T.mode(window.localStorage.getItem(TREND_KEY)); } catch (e) { return T.mode(null); }
   }
 
-  // Category keys of the ticked chips, or null for the total chart.
-  function trendKeys(chart, info) {
-    if (info.keys === "total") return null;
-    var keys = [];
+  // Category keys of the ticked and unticked chips; shown is null for the total chart.
+  function chipKeys(chart, info) {
+    if (info.keys === "total") return { shown: null, hidden: [] };
+    var shown = [], hidden = [];
     info.monthly.category_meta.forEach(function (c) {
       var box = document.querySelector('input[data-toggle-dataset="' + c.category +
         '"][data-chart-id="' + chart.canvas.id + '"]');
-      if (!box || box.checked) keys = keys.concat(c.keys);
+      if (!box || box.checked) shown = shown.concat(c.keys);
+      else hidden = hidden.concat(c.keys);
     });
-    return keys;
+    return { shown: shown, hidden: hidden };
   }
 
   function refreshTrend(chart) {
     var info = trendInfo[chart.canvas.id];
     if (!info) return chart.update();
     var mode = trendMode();
-    var keys = trendKeys(chart, info);
-    var values = T.monthValues(info.monthly.months, keys);
-    var dashed = T.projectedFlags(info.monthly.months, keys);
+    var months = info.monthly.months;
+    var keys = chipKeys(chart, info);
+    var values = T.monthValues(months, keys.shown, keys.hidden);
+    var dashed = T.projectedFlags(months, keys.shown, keys.hidden);
     var fit = mode === "straight" ? T.linear(values) : null;
     var points = mode === "straight" ? (fit && fit.points) : mode === "rolling" ? T.rolling(values, 3) : null;
     chart.data.datasets.forEach(function (ds) {
       if (ds.trend) { ds.data = points || []; ds.dashed = dashed; }
+      // Hiding a category changes Credit Card, so the bars are worked out again too.
+      if (ds.kind) ds.data = months.map(function (m) { return T.seriesValue(m, ds.kind, ds.keys, keys.hidden); });
     });
 
     var canvas = chart.canvas;

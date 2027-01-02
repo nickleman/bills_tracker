@@ -47,7 +47,7 @@ async def test_summary_report(client):
         ("Insurance", 300),
     ]
     assert [(m.name, m.count) for m in s.methods] == [
-        ("Card", 3),
+        ("Credit Card", 3),
         ("Bank Transfer", 2),
         ("Check", 1),
     ]
@@ -148,7 +148,7 @@ async def test_zero_and_partial_payments_count(client):
     assert m.months[5].paid == 0 and m.months[4].paid == 50
     s = await report_service.get_summary_report(db, start, end, T)
     assert s.paid_this_month_count == 1  # the zero-amount payment still counts
-    assert [(x.name, x.count) for x in s.methods] == [("Card", 4)]
+    assert [(x.name, x.count) for x in s.methods] == [("Credit Card", 4)]
     # projection uses the average of the last three payments: (0 + 50 + 100) / 3
     assert m.months[6].projected == 50
 

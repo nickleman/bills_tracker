@@ -22,21 +22,31 @@
     return out;
   }
 
-  function monthValues(months, keys) {
+  // A month's spend in the given categories; kind is "paid" or "projected".
+  // Credit Card comes without the bills paid by card, as they count in their own
+  // category. When that category is hidden, its bills go back into Credit Card.
+  function seriesValue(month, kind, keys, hidden) {
+    function sum(amounts, ks) {
+      return ks.reduce(function (t, k) { return t + ((amounts || {})[k] || 0); }, 0);
+    }
+    var value = sum(month[kind + "_by_category"], keys);
+    if (keys.indexOf("credit_card") < 0) return value;
+    return value + sum(month[kind + "_card_offsets"], hidden || []);
+  }
+
+  function monthValues(months, keys, hidden) {
     return months.map(function (m) {
       if (keys === null) return m.paid + m.projected;
-      return keys.reduce(function (t, k) {
-        return t + (m.paid_by_category[k] || 0) + (m.projected_by_category[k] || 0);
-      }, 0);
+      return seriesValue(m, "paid", keys, hidden) + seriesValue(m, "projected", keys, hidden);
     });
   }
 
   // Whether each month has projected spend (in the given categories), so the
   // line can be dashed over estimated months.
-  function projectedFlags(months, keys) {
+  function projectedFlags(months, keys, hidden) {
     return months.map(function (m) {
       if (keys === null) return m.projected > 0;
-      return keys.some(function (k) { return (m.projected_by_category[k] || 0) > 0; });
+      return seriesValue(m, "projected", keys, hidden) > 0;
     });
   }
 
@@ -90,6 +100,7 @@
   }
 
   var api = {
+    seriesValue: seriesValue,
     monthValues: monthValues,
     projectedFlags: projectedFlags,
     linear: linear,

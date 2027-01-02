@@ -75,3 +75,14 @@ async def test_paying_a_paid_one_time_bill_again(client: AsyncClient):
     bill = (await client.get(f"/api/v1/bills/{ids['Clinic']}")).json()
     assert bill["status"] == "paid"
     assert len((await client.get(f"/api/v1/payments?bill_id={ids['Clinic']}")).json()) == 2
+
+
+async def test_forms_offer_both_cards(client: AsyncClient) -> None:
+    for url in ("/payments/new", "/bills/new"):
+        page = (await client.get(url)).text
+        options = {
+            value: " ".join(label.split())
+            for value, label in re.findall(r'<option value="(\w+)"[^>]*>(.*?)</option>', page, re.S)
+        }
+        assert options["card"] == "Credit Card"
+        assert options["debit_card"] == "Debit Card"

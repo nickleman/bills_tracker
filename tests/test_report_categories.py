@@ -80,7 +80,7 @@ def test_display_dedup() -> None:
 async def _paid(key: str, amount: float, month: int = 12, **extra) -> None:
     db = get_database()
     bid = await make_bill(db, name=f"B {key}", category=key, **extra)
-    await make_payment(db, bid, datetime(2026, month, 2), amount)
+    await make_payment(db, bid, datetime(2026, month, 2), amount, "check")
 
 
 async def test_unknown_key_counts_as_other(client):

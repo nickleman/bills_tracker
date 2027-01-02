@@ -14,6 +14,7 @@ from app.models.report import (
     SummaryReport,
 )
 from app.services import category_service, report_service
+from app.services.card_offsets import CREDIT_CARD_KEY
 from app.services.report_service import RangeKey, ReportRange
 from app.views import query_with, templates
 
@@ -69,6 +70,11 @@ def range_phrase(rng: ReportRange) -> str:
     return _RANGE_PHRASES[rng.key]
 
 
+async def credit_card_name(db: AsyncDatabase) -> str | None:
+    """Current name of the Credit Card category, which can be renamed."""
+    return (await category_service.category_names(db)).get(CREDIT_CARD_KEY)
+
+
 async def range_context(
     db: AsyncDatabase, rng: ReportRange, today: date, action: str
 ) -> dict[str, Any]:
@@ -115,6 +121,7 @@ async def overview(
             "last_month": summary.last_month,
             "projected_next_month": summary.projected_next_month,
             "monthly_average": summary.monthly_average,
+            "credit_card_name": await credit_card_name(db),
             **await range_context(db, rng, today, "/reports"),
             "active_tab": "overview",
         },
@@ -137,6 +144,7 @@ async def monthly_page(
         "reports/monthly.html",
         {
             "monthly": monthly.model_dump(mode="json"),
+            "credit_card_name": await credit_card_name(db),
             **await range_context(db, rng, today, "/reports/monthly"),
             "active_tab": "monthly",
         },

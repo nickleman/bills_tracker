@@ -62,11 +62,11 @@ async def test_detail(client):
     d = await report_service.get_bill_detail(db, ids["Electric"], date(2025, 1, 1), T, T)
     assert d is not None
     assert (d.average, d.count) == (115, 2)
-    assert d.frequency == "Monthly" and d.autopay and d.autopay_method == "Card"
+    assert d.frequency == "Monthly" and d.autopay and d.autopay_method == "Credit Card"
     assert d.highest == PaymentPoint(date=date(2026, 6, 10), amount=130)
     assert d.lowest == PaymentPoint(date=date(2025, 6, 10), amount=100)
     assert [p.date for p in d.points] == [date(2025, 6, 10), date(2026, 6, 10)]
-    assert d.recent[0] == RecentPayment(date=date(2026, 6, 10), amount=130, method="Card")
+    assert d.recent[0] == RecentPayment(date=date(2026, 6, 10), amount=130, method="Credit Card")
     empty = await report_service.get_bill_detail(db, ids["Electric"], date(2026, 7, 1), T, T)
     assert empty is not None
     assert empty.count == 0 and empty.average is None and empty.highest is None
