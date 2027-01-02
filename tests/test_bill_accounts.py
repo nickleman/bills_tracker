@@ -268,3 +268,34 @@ async def test_uppercase_ids_follow_the_same_rules(client):
     assert (await client.delete(f"{API}/{bill.upper()}")).status_code == 409
     await client.post("/bills", data={**FORM, "account_id": upper})
     assert (await stored())["account_id"] == upper.lower()
+
+
+async def test_notes_can_be_removed(client):
+    bill = await make_bill(get_database(), name="Water", notes="Old note")
+    edit = f"/bills/{bill}/edit"
+    await client.post(edit, data=FORM)  # a form without the field
+    assert (await stored())["notes"] == "Old note"
+    await client.post(edit, data={**FORM, "notes": ""})
+    assert (await stored())["notes"] is None
+    await client.put(f"{API}/{bill}", json={"notes": "New note"})
+    await client.put(f"{API}/{bill}", json={"amount": 50})
+    assert (await stored())["notes"] == "New note"
+    await client.put(f"{API}/{bill}", json={"notes": None})
+    assert (await stored())["notes"] is None
+
+
+async def test_error_keeps_removed_notes_removed(client):
+    checking = await add()
+    bill = await make_bill(get_database(), name="Water", notes="Old note")
+    data = {**FORM, **AUTOPAY_CARD, "account_id": checking.id}
+    r = await client.post(f"/bills/{bill}/edit", data={**data, "notes": ""})
+    assert r.status_code == 422 and "Old note" not in r.text
+    r = await client.post(f"/bills/{bill}/edit", data=data)
+    assert r.status_code == 422 and "Old note" in r.text
+
+
+async def test_too_long_notes_are_refused(client):
+    bill = await make_bill(get_database(), name="Water", notes="Old note")
+    r = await client.post(f"/bills/{bill}/edit", data={**FORM, "notes": "x" * 501})
+    assert r.status_code == 422
+    assert (await stored())["notes"] == "Old note"
