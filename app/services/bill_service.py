@@ -145,10 +145,9 @@ async def update_bill(db: AsyncDatabase, bill_id: str, data: BillUpdate) -> Bill
     if current is None:
         return None
     updates = {k: v for k, v in data.model_dump().items() if v is not None}
-    if "account_id" in data.model_fields_set:
-        updates["account_id"] = data.account_id
-    if "autopay_method" in data.model_fields_set:
-        updates["autopay_method"] = data.autopay_method
+    # Null clears these; any other field is left as it was.
+    for field in data.model_fields_set & {"account_id", "autopay_method", "notes"}:
+        updates[field] = getattr(data, field)
     if not updates:
         return current
     changed = current.model_copy(update=updates)

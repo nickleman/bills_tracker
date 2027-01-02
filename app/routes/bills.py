@@ -251,22 +251,26 @@ async def bills_update(
         else None
     )
 
-    update_data = BillUpdate(
-        name=name,
-        amount=amount,
-        due_date=due_dt,
-        category=None,
-        status=status,
-        recurring=recurring == "on",
-        frequency=freq,
-        autopay=autopay == "on",
-        notes=notes or None,
-    )
+    # FastAPI reads an empty field as missing; only a form without it keeps the value.
+    form = await request.form()
+    try:
+        update_data = BillUpdate(
+            name=name,
+            amount=amount,
+            due_date=due_dt,
+            category=None,
+            status=status,
+            recurring=recurring == "on",
+            frequency=freq,
+            autopay=autopay == "on",
+            **({"notes": notes or None} if "notes" in form else {}),
+        )
+    except ValidationError as exc:
+        detail = exc.errors(include_url=False, include_context=False)
+        raise HTTPException(status_code=422, detail=detail) from None
     bill = await bill_service.get_bill(db, bill_id)
     if not bill:
         raise HTTPException(status_code=404, detail="Bill not found")
-    # FastAPI reads an empty field as missing; only a form without it keeps the value.
-    form = await request.form()
     if "autopay_method" in form:
         update_data.autopay_method = ap_method
     if "account_id" in form:
@@ -280,7 +284,7 @@ async def bills_update(
         await bill_service.update_bill(db, bill_id, update_data)
     except AccountError as err:
         sent = update_data.model_fields_set
-        kept = {"account_id", "autopay_method"} - sent
+        kept = {"account_id", "autopay_method", "notes"} - sent
         typed = update_data.model_dump(exclude={"category", *kept}) | {"category": category}
         return await _form_page(
             request, db, bill.model_copy(update=typed), bill_id, err.message, category_original

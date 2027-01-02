@@ -89,7 +89,7 @@ class BillUpdate(BaseModel):
     autopay: bool | None = None
     autopay_method: PaymentMethod | None = None  # null clears it; leave it out to keep it
     account_id: PyObjectId | None = None  # null clears it; leave it out to keep it
-    notes: str | None = Field(None, max_length=500)
+    notes: str | None = Field(None, max_length=500)  # null clears it
 
 
 class Bill(BillBase):
