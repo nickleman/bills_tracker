@@ -8,18 +8,27 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.models.bill import BillFrequency, SortDir
 from app.models.payment import Payment, PaymentCreate, PaymentSortKey
+from app.services.account_service import get_account, list_accounts, require_usable
 
 PAGE_SIZE = 50
+NO_ACCOUNT = "none"
 
 
-async def get_all_payments(db: AsyncDatabase, bill_id: str | None = None) -> list[Payment]:
+async def get_all_payments(
+    db: AsyncDatabase, bill_id: str | None = None, account: str | None = None
+) -> list[Payment]:
+    """Payments, newest first. `account` is an account's id, or NO_ACCOUNT."""
     query: dict = {}
+    if account:
+        query["account_id"] = None if account == NO_ACCOUNT else account
     if bill_id and ObjectId.is_valid(bill_id):
         query["bill_id"] = bill_id
     names = {str(b["_id"]): b["name"] async for b in db.bills.find({}, {"name": 1})}
+    accounts = {a.id: a.name for a in await list_accounts(db)}
     payments = []
     async for doc in db.payments.find(query).sort("paid_date", -1):
         doc["bill_name"] = names.get(str(doc["bill_id"]), "Unknown")
+        doc["account_name"] = accounts.get(doc.get("account_id"))
         payments.append(Payment(**doc))
     return payments
 
@@ -30,6 +39,7 @@ def _search_text(p: Payment) -> str:
         (
             p.bill_name or "",
             p.payment_method.label,
+            p.account_name or "",
             p.notes or "",
             p.paid_date.strftime("%b %d, %Y"),
             f"${p.amount_paid:,.2f}",
@@ -134,15 +144,19 @@ async def get_payment(db: AsyncDatabase, payment_id: str) -> Payment | None:
         return None
     bill = await db.bills.find_one({"_id": ObjectId(doc["bill_id"])})
     doc["bill_name"] = bill["name"] if bill else "Unknown"
+    account = await get_account(db, doc["account_id"]) if doc.get("account_id") else None
+    doc["account_name"] = account.name if account else None
     return Payment(**doc)
 
 
 async def create_payment(db: AsyncDatabase, data: PaymentCreate) -> Payment | None:
+    """Raises AccountError when the account can't be used for this payment."""
     if not ObjectId.is_valid(data.bill_id):
         return None
     bill_doc = await db.bills.find_one({"_id": ObjectId(data.bill_id)})
     if not bill_doc:
         return None
+    await require_usable(db, data.account_id, data.payment_method, data.bill_id)
     now = datetime.now(UTC)
     doc = data.model_dump()
     doc["created_at"] = now

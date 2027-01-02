@@ -47,6 +47,7 @@
           <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
             {{ payment.payment_method.label }}
           </span>
+          {% if payment.account_name %}<span class="block max-lg:inline text-xs text-slate-500 lg:mt-1">{{ payment.account_name }}</span>{% endif %}
         </td>
         <td class="max-lg:order-6 max-lg:col-span-full px-6 py-3 text-slate-500 text-xs max-lg:wrap-anywhere{% if not payment.notes %} max-lg:hidden{% endif %}">{{ payment.notes or '—' }}</td>
         <td class="max-lg:order-3 max-lg:row-span-2 px-6 py-3 text-center">
@@ -80,6 +81,10 @@
     </div>
   </nav>
   {% endif %}
+  {% elif account %}
+  <p class="px-6 py-12 text-center text-slate-400 text-sm">
+    No payments match this search and account.
+  </p>
   {% elif q %}
   <p class="px-6 py-12 text-center text-slate-400 text-sm">
     No payments match "{{ q }}".
