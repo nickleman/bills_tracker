@@ -41,3 +41,23 @@ test("choosing an account adjusts only a method that doesn't fit", () => {
   assert.equal(account("", "card"), "card");
   assert.equal(account("visa", "check", { account: true, method: true }), "check");
 });
+
+const pickedMethod = { account: false, method: true };
+
+test("a filled-in account gives way to a method the person picked", () => {
+  const visa = { account: "visa", method: "" }, chk = { account: "chk", method: "" };
+  assert.deepEqual(pick(chk, pickedMethod, { account: "", method: "card" }), { account: "", method: "card" });
+  assert.equal(f.forMethod(chk, { account: "chk", method: "card" }, pickedMethod, start, types), "");
+  assert.equal(f.forMethod(visa, { account: "visa", method: "check" }, pickedMethod, start, types), "");
+});
+
+test("the filled-in account comes back when the method fits again", () => {
+  const chk = { account: "chk", method: "" };
+  assert.equal(f.forMethod(chk, { account: "", method: "check" }, pickedMethod, start, types), "chk");
+  assert.equal(f.forMethod(undefined, { account: "", method: "check" }, pickedMethod, start, types), "");
+});
+
+test("choosing a method never changes an account the person picked", () => {
+  const both = { account: true, method: true };
+  assert.equal(f.forMethod({ account: "visa" }, { account: "chk", method: "card" }, both, start, types), "chk");
+});

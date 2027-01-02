@@ -166,3 +166,15 @@ async def test_list_offers_it_for_the_current_results(client):
     assert 'name="q" value="ally"' in section and 'name="account" value="none"' in section
     assert "Old bank (archived)" in section  # old payments often came from closed accounts
     assert URL not in (await client.get("/payments/table?q=zzz")).text
+
+
+async def test_confirmation_shows_accounts_being_replaced(client):
+    ally, chase = await add(), await add("Chase")
+    bill = await make_bill(get_database(), name="Water")
+    await pay(bill, None, account=ally.id)
+    await pay(bill, None)
+    page = words(await client.get(URL, params={"to": chase.id, "replace": "on"}))
+    assert "1 of them already has an account, which will be replaced" in page
+    assert page.count("Now: Ally") == 1
+    page = words(await client.get(URL, params={"to": chase.id}))
+    assert "will be replaced" not in page

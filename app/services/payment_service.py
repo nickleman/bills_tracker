@@ -164,9 +164,10 @@ async def create_payment(db: AsyncDatabase, data: PaymentCreate) -> Payment | No
     bill_doc = await db.bills.find_one({"_id": ObjectId(data.bill_id)})
     if not bill_doc:
         return None
-    await require_usable(db, data.account_id, data.payment_method, data.bill_id)
+    account_id = await require_usable(db, data.account_id, data.payment_method, data.bill_id)
     now = datetime.now(UTC)
     doc = data.model_dump()
+    doc["account_id"] = account_id
     doc["created_at"] = now
     result = await db.payments.insert_one(doc)
 

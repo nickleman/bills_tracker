@@ -28,6 +28,10 @@
   {% else %}
   <p class="font-semibold text-slate-800">No payments to change.</p>
   {% endif %}
+  {% set replaced = plan.change | selectattr("account_id") | list | length %}
+  {% if replaced %}
+  <p class="mt-2 text-sm px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">{{ replaced }} of them already {{ "has an account, which" if replaced == 1 else "have an account, which" }} will be replaced. This can't be undone in one step.</p>
+  {% endif %}
   {% if plan.skipped %}
   <ul class="mt-2 text-sm text-slate-600 space-y-1">
     {% for reason, text in reasons.items() if plan.skipped[reason] %}
@@ -42,7 +46,7 @@
       <tbody class="divide-y divide-slate-100">
         {% for p in plan.change %}
         <tr>
-          <td class="px-3 py-2 text-slate-800">{{ p.bill_name }}{% if p.notes %}<span class="block text-xs text-slate-500 wrap-anywhere">{{ p.notes }}</span>{% endif %}</td>
+          <td class="px-3 py-2 text-slate-800">{{ p.bill_name }}{% if p.notes %}<span class="block text-xs text-slate-500 wrap-anywhere">{{ p.notes }}</span>{% endif %}{% if p.account_name %}<span class="block text-xs text-amber-800">Now: {{ p.account_name }}</span>{% endif %}</td>
           <td class="px-3 py-2 text-slate-600 whitespace-nowrap">{{ p.paid_date | date_fmt }}</td>
           <td class="px-3 py-2 text-right text-slate-700">{{ p.amount_paid | currency }}</td>
         </tr>

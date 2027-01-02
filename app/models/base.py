@@ -26,5 +26,5 @@ class PyObjectId(str):
         if isinstance(v, ObjectId):
             return str(v)
         if isinstance(v, str) and ObjectId.is_valid(v):
-            return v
+            return str(ObjectId(v))  # lower case, as stored: ids are compared as text
         raise ValueError(f"Invalid ObjectId: {v!r}")

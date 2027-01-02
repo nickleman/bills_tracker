@@ -82,7 +82,7 @@ If you pay the next period that far ahead, such as two months at once, edit the 
 
 ### Finding payments
 
-The search box looks at the bill name, date, amount, method, account and notes, and every word has to match. For example, `electric 2025` finds electric payments from 2025, and `check mar` finds checks from March.
+The search box looks at the bill name, date, amount, method, account and notes, and every word has to match. For example, `electric 2025` finds electric payments from 2025, and `check mar` finds checks from March. To see payments from one account, or those with **No account**, choose it in the list beside the search box.
 
 Click a column heading to sort. Your search, sort and page are part of the address, so you can refresh or bookmark the view.
 
@@ -130,7 +130,7 @@ If a card only gets a new number or expiry date, keep the same account. If you c
 
 ### Filling in old payments
 
-On the Payments page, search or filter for the payments you want, then open **Set account for all results** below the list. You'll see exactly what will change before anything is saved. Payments that already have an account are skipped unless you tick **Replace existing accounts**, and so are payments whose method doesn't go with the account. Choose **No account** to clear accounts set by mistake.
+On the Payments page, search or filter for the payments you want, then open **Set account for all results** below the list. You'll see exactly what will change before anything is saved. Payments that already have an account are skipped unless you tick **Replace existing accounts**, and so are payments whose method doesn't go with the account. Choosing **No account** clears the account from every result, without that tick.
 
 ## Reports
 

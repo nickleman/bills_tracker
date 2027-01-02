@@ -128,9 +128,11 @@ async def get_bill(db: AsyncDatabase, bill_id: str) -> Bill | None:
 
 async def create_bill(db: AsyncDatabase, data: BillCreate) -> Bill:
     """Raises AccountError when the bill can't be paid from its account."""
-    await require_usable(db, data.account_id, data.autopay_method if data.autopay else None, None)
+    method = data.autopay_method if data.autopay else None
+    account_id = await require_usable(db, data.account_id, method, None)
     now = datetime.now(UTC)
     doc = data.model_dump()
+    doc["account_id"] = account_id
     doc["created_at"] = now
     doc["updated_at"] = now
     result = await db.bills.insert_one(doc)
@@ -146,13 +148,17 @@ async def update_bill(db: AsyncDatabase, bill_id: str, data: BillUpdate) -> Bill
     updates = {k: v for k, v in data.model_dump().items() if v is not None}
     if "account_id" in data.model_fields_set:
         updates["account_id"] = data.account_id
-    if data.autopay is False:
+    if data.autopay is False or (
+        "autopay_method" in data.model_fields_set and data.autopay_method is None
+    ):
         updates["autopay_method"] = None
     if not updates:
         return current
     changed = current.model_copy(update=updates)
     method = changed.autopay_method if changed.autopay else None
-    await require_usable(db, changed.account_id, method, bill_id)
+    account_id = await require_usable(db, changed.account_id, method, current.id)
+    if "account_id" in updates:
+        updates["account_id"] = account_id
     updates["updated_at"] = datetime.now(UTC)
     await db.bills.update_one({"_id": ObjectId(bill_id)}, {"$set": updates})
     return await get_bill(db, bill_id)
@@ -187,6 +193,7 @@ async def bill_has_payments(db: AsyncDatabase, bill_id: str) -> bool:
 async def delete_bill(db: AsyncDatabase, bill_id: str) -> DeleteResult:
     if not ObjectId.is_valid(bill_id):
         return DeleteResult.not_found
+    bill_id = str(ObjectId(bill_id))  # lower case, as payments and accounts store it
     if not await db.bills.count_documents({"_id": ObjectId(bill_id)}, limit=1):
         return DeleteResult.not_found
     if await bill_has_payments(db, bill_id):

@@ -231,8 +231,12 @@ async def accounts_delete(account_id: str, db: AsyncDatabase = Depends(get_datab
 api_router = APIRouter(prefix="/accounts", tags=["accounts-api"])
 
 
-async def _payload(db: AsyncDatabase, account: Account) -> dict[str, Any]:
-    used = (await account_service.usage(db)).get(account.id, Usage())
+async def _payload(
+    db: AsyncDatabase, account: Account, usage: dict[str, Usage] | None = None
+) -> dict[str, Any]:
+    if usage is None:
+        usage = await account_service.usage(db)
+    used = usage.get(account.id, Usage())
     return {
         **account.model_dump(),
         "active_bills": used.active_bills,
@@ -243,7 +247,8 @@ async def _payload(db: AsyncDatabase, account: Account) -> dict[str, Any]:
 @api_router.get("")
 async def api_list_accounts(archived: bool = False, db: AsyncDatabase = Depends(get_database)):
     accounts = await account_service.list_accounts(db, archived=archived)
-    return [await _payload(db, a) for a in accounts]
+    usage = await account_service.usage(db)
+    return [await _payload(db, a, usage) for a in accounts]
 
 
 @api_router.post("", status_code=201)

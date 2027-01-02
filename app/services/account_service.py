@@ -69,15 +69,17 @@ def check_use(
 
 async def require_usable(
     db: AsyncDatabase, account_id: str | None, method: PaymentMethod | None, bill_id: str | None
-) -> None:
-    """Raise AccountError unless the account exists and fits. No account always fits."""
+) -> str | None:
+    """The account's id as stored, or AccountError if it's unknown or doesn't fit.
+    No account always fits."""
     if account_id is None:
-        return
+        return None
     account = await get_account(db, account_id)
     if account is None:
         raise AccountError("not_found")
     if code := check_use(account, method, bill_id):
         raise AccountError(code)
+    return account.id
 
 
 async def list_accounts(db: AsyncDatabase, archived: bool | None = None) -> list[Account]:
@@ -154,7 +156,7 @@ async def update_account(db: AsyncDatabase, account_id: str, data: AccountUpdate
     current = await _require(db, account_id)
     changes = data.model_dump(exclude_unset=True)
     if "name" in changes:
-        changes["name"] = await _clean_name(db, data.name, exclude_id=account_id)
+        changes["name"] = await _clean_name(db, data.name, exclude_id=current.id)
     if "notes" in changes:
         changes["notes"] = (data.notes or "").strip() or None
     if changes.get("type") is None:
@@ -183,9 +185,9 @@ async def set_archived(db: AsyncDatabase, account_id: str, archived: bool) -> Ac
 
 
 async def delete_account(db: AsyncDatabase, account_id: str) -> None:
-    await _require(db, account_id)
+    account = await _require(db, account_id)
     for collection in (db.bills, db.payments):
-        if await collection.count_documents({"account_id": account_id}, limit=1):
+        if await collection.count_documents({"account_id": account.id}, limit=1):
             raise AccountError("in_use")
     await db.accounts.delete_one({"_id": ObjectId(account_id)})
 

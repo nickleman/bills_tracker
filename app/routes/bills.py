@@ -278,7 +278,9 @@ async def bills_update(
     try:
         await bill_service.update_bill(db, bill_id, update_data)
     except AccountError as err:
-        typed = update_data.model_dump(exclude={"category"}) | {"category": category}
+        typed = update_data.model_dump(exclude={"category", "account_id"}) | {"category": category}
+        if "account_id" in update_data.model_fields_set:
+            typed["account_id"] = update_data.account_id
         return await _form_page(
             request, db, bill.model_copy(update=typed), bill_id, err.message, category_original
         )

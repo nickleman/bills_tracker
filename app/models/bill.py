@@ -87,7 +87,7 @@ class BillUpdate(BaseModel):
     recurring: bool | None = None
     frequency: BillFrequency | None = None
     autopay: bool | None = None
-    autopay_method: PaymentMethod | None = None
+    autopay_method: PaymentMethod | None = None  # null clears it
     account_id: PyObjectId | None = None  # null clears it; leave it out to keep it
     notes: str | None = Field(None, max_length=500)
 

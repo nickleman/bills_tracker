@@ -5,6 +5,8 @@ import re
 from datetime import datetime
 from typing import Any
 
+from bson import ObjectId
+
 from app.database import get_database
 from app.models.account import Account, AccountCreate, AccountType
 from app.services import account_service
@@ -191,3 +193,45 @@ async def test_error_keeps_a_changed_category(client):
     page = (await client.post(f"/bills/{bill}/edit", data=data)).text
     assert 'name="category_original" value="rent"' in page
     assert re.search(r'value="utilities"\s+selected', page)
+
+
+async def test_blank_autopay_method_is_cleared_not_kept(client):
+    visa = await add("Visa", "credit_card")
+    bill = await make_bill(get_database(), name="Water", autopay=True, autopay_method="debit_card")
+    data = {**FORM, "autopay": "on", "autopay_method": "", "account_id": visa.id}
+    assert (await client.post(f"/bills/{bill}/edit", data=data)).status_code == 303
+    saved = await stored()
+    assert (saved["autopay"], saved["autopay_method"]) == (True, None)
+
+
+async def test_error_on_an_old_form_keeps_the_account_selected(client):
+    checking = await add()
+    bill = await make_bill(get_database(), name="Water", account_id=checking.id)
+    r = await client.post(f"/bills/{bill}/edit", data={**FORM, **AUTOPAY_CARD})
+    assert r.status_code == 422 and options(r.text)["Checking"]
+
+
+async def test_uppercase_ids_follow_the_same_rules(client):
+    db = get_database()
+    # An id with letters, so that upper case differs.
+    bill = await make_bill(
+        db, _id=ObjectId("aaaaaaaaaaaaaaaaaaaaaaaa"), name="Visa bill", category="credit_card"
+    )
+    visa = await add("Visa", "credit_card", card_bill_id=bill)
+    r = await client.put(f"{API}/{bill.upper()}", json={"account_id": visa.id})
+    assert r.status_code == 422
+    await db.accounts.insert_one(
+        {"_id": ObjectId("bbbbbbbbbbbbbbbbbbbbbbbb"), "name": "B", "type": "bank"}
+        | {"created_at": datetime(2026, 1, 1)}
+    )
+    upper = "B" * 24
+    body = {"bill_id": bill.upper(), "amount_paid": 1, "paid_date": "2026-12-02T00:00:00"}
+    r = await client.post("/api/v1/payments", json={**body, "account_id": upper})
+    assert (r.json()["bill_id"], r.json()["account_id"]) == (bill, upper.lower())
+    form = {"bill_id": bill, "amount_paid": "2", "paid_date": "2026-12-02"}
+    await client.post("/payments", data={**form, "payment_method": "check", "account_id": upper})
+    assert await db.payments.count_documents({"account_id": upper.lower()}) == 2
+    assert (await client.delete(f"/api/v1/accounts/{upper}")).status_code == 409
+    assert (await client.delete(f"{API}/{bill.upper()}")).status_code == 409
+    await client.post("/bills", data={**FORM, "account_id": upper})
+    assert (await stored())["account_id"] == upper.lower()
